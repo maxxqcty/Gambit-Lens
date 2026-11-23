@@ -85,3 +85,16 @@ select, button {
 button { cursor: pointer; background: var(--accent); color: #fff; border-color: var(--accent); }
 #promo { margin-top: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 #promo[hidden] { display: none; }
+
+/* ---- the 3D board (falls back to the flat grid above when WebGL is unavailable) ---- */
+#board.is3d {
+  display: block; position: relative; border: none; border-radius: 14px; overflow: hidden;
+  background: radial-gradient(ellipse 80% 70% at 50% 40%, #2a2f3a 0%, #14171d 65%, #0b0d11 100%);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  touch-action: none;
+}
+#board.is3d canvas { display: block; width: 100%; height: 100%; outline: none; cursor: grab; }
+#board.is3d canvas:active { cursor: grabbing; }
+#board.is3d canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.hint3d { margin: 8px 0 0; font-size: 0.8rem; color: var(--muted); }
+.hint3d[hidden] { display: none; }

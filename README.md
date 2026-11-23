@@ -11,6 +11,8 @@ transposition table), compiled to WebAssembly and played through a small web pag
 
 then open http://127.0.0.1:8765 (a local server is needed; opening index.html from disk will not work).
 
+The board is 3D: drag to rotate, scroll or pinch to zoom, double-click to reset the view. If a device has no WebGL, the page falls back to a flat board automatically.
+
 ## Rebuild the engine (only after changing the C++)
 
 Needs the Emscripten SDK (`C:\Users\Admin\emsdk\emsdk_env.ps1`), then `make wasm`.
@@ -26,7 +28,9 @@ Needs the Emscripten SDK (`C:\Users\Admin\emsdk\emsdk_env.ps1`), then `make wasm
 | `src/search.*`, `src/ordering.*`, `src/tt.*` | search, move ordering, transposition table |
 | `src/wasm_api.cpp` | the functions JavaScript calls |
 | `web/engine.js`, `web/engine.wasm` | the compiled engine |
-| `web/worker.js`, `web/app.js`, `web/index.html`, `web/style.css` | the page |
+| `web/board3d.js` | the 3D board: models, lighting, camera, animation (drawing only, no chess rules) |
+| `web/vendor/` | three.js r160 (MIT licence) used by the 3D board; also `LICENSE-three.txt` |
+| `web/worker.js`, `web/app.js`, `web/index.html`, `web/style.css` | the page and the game logic around the engine |
 
 The terminal/UCI versions, tests and self-play tool were removed; they are still in git history
 (`git log`, then `git checkout <commit> -- <path>`).

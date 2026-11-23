@@ -1,6 +1,6 @@
 // Board UI. All chess logic lives in the engine (WebAssembly, in worker.js); this file only
 // draws the position, collects clicks and asks the engine to validate and play moves.
-'use strict';
+import { createBoard3D } from './board3d.js';
 
 // Difficulty = how many half-moves the engine may look ahead (depth) and how long it may think (ms).
 // minMs is a pause so quick replies do not feel instant; it does not change how well the engine plays.
@@ -45,6 +45,25 @@ let lastMove = null;     // [from, to]
 let busy = true;         // true while the engine is thinking or loading
 let pendingPromo = null; // {from, to} waiting for a piece choice
 let gen = 0;             // bumped by every "new game"; work started in an older game is ignored
+let animateNext = false; // the next position change is a move just played: animate it
+let introNext = true;    // the next position is a fresh game: pieces rise onto the board
+
+// The 3D board. If the browser cannot do WebGL this stays null and the flat board is used instead.
+let view = null;
+try {
+  view = createBoard3D(boardEl, {
+    onSquare: (sq) => onSquare(sq),
+    canClick: (sq) => canClick(sq),
+  });
+} catch (err) {
+  console.warn('3D board unavailable, using the flat board:', err);
+}
+if (view) {
+  boardEl.classList.add('is3d');
+  boardEl.removeAttribute('role');
+  boardEl.removeAttribute('aria-label');
+  document.getElementById('hint3d').hidden = false;
+}
 
 const files = 'abcdefgh';
 const sqName = (file, rank) => files[file] + (rank + 1);
@@ -65,6 +84,15 @@ function parsePieces(fen) {
 
 function sideToMove(fen) { return fen.split(' ')[1]; }
 
+// Is this square worth a pointer cursor? (one of your pieces, or a legal destination)
+function canClick(sq) {
+  if (!state || busy || state.result !== 0 || pendingPromo) return false;
+  if ((sideToMove(state.fen) === 'w') !== humanWhite) return false;
+  const p = parsePieces(state.fen)[sq];
+  const mine = p && ((p === p.toUpperCase()) === humanWhite);
+  return !!mine || (selected && state.legal.some((m) => m.startsWith(selected + sq)));
+}
+
 function render() {
   const pieces = parsePieces(state.fen);
   const stm = sideToMove(state.fen);
@@ -78,6 +106,17 @@ function render() {
     for (const m of state.legal) {
       if (m.startsWith(selected)) targets.set(m.slice(2, 4), true);
     }
+  }
+  if (view) {                               // ---- 3D board ----
+    view.setPosition(pieces, { lastMove, animate: animateNext, intro: introNext });
+    animateNext = false; introNext = false;
+    const isPawn = selected && pieces[selected] && pieces[selected].toLowerCase() === 'p';
+    view.setHighlights({
+      selected, lastMove, check: kingInCheck,
+      targets: [...targets.keys()].map((sq) => ({ sq, capture: !!pieces[sq] || (isPawn && sq[0] !== selected[0]) })),
+    });
+    updateStatus();
+    return;
   }
   boardEl.innerHTML = '';
   for (let r = 0; r < 8; r++) {
@@ -147,6 +186,7 @@ async function engineTurn() {
   if (move) {
     await call('play', move);
     lastMove = [move.slice(0, 2), move.slice(2, 4)];
+    animateNext = true;
   }
   if (g !== gen) return;
   busy = false;
@@ -161,6 +201,7 @@ async function tryMove(from, to, promo) {
   if (g !== gen) return false;
   lastMove = [from, to];
   selected = null;
+  animateNext = true;
   busy = false;
   await refresh();
   if (g !== gen) return false;
@@ -208,6 +249,8 @@ async function newGame() {
   pendingPromo = null;
   promoEl.hidden = true;
   busy = true;
+  introNext = true; animateNext = false;
+  if (view) view.setOrientation(humanWhite, !state);      // turn to face your side (instantly on first load)
   await call('newGame');
   await refresh();
   busy = false;
@@ -218,3 +261,6 @@ async function newGame() {
 document.getElementById('new').addEventListener('click', newGame);
 sideEl.addEventListener('change', newGame);
 newGame();
+
+// Handy for automated checks from the browser console.
+window.__chess = { get state() { return state; }, view };

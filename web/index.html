@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chess Engine</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,6 +13,7 @@
     <p class="sub">A chess engine written from scratch in C++, running in your browser as WebAssembly.</p>
 
     <div id="board" role="grid" aria-label="Chess board"></div>
+    <p class="hint3d" id="hint3d" hidden>Drag the board to rotate it, scroll to zoom, double-click to reset the view.</p>
     <p id="status" role="status">Loading engine…</p>
 
     <div class="controls">
@@ -39,6 +41,9 @@
       <button data-p="n">Knight</button>
     </div>
   </main>
-  <script src="app.js"></script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+  </script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
