@@ -11,6 +11,8 @@
     <h1>Chess Engine</h1>
     <p class="sub">A chess engine written from scratch in C++, running in your browser as WebAssembly.</p>
 
+    <div class="layout">
+      <section class="left">
     <div id="board" role="grid" aria-label="Chess board"></div>
     <p id="status" role="status">Loading engine…</p>
 
@@ -31,17 +33,6 @@
       <button id="new">New game</button>
     </div>
 
-    <details id="think" open>
-      <summary>How the engine thought</summary>
-      <p id="think-sum">The diagram appears after the engine makes its first move.</p>
-      <svg id="graph" viewBox="0 0 360 330" role="img" aria-label="Search tree for the engine's last move" hidden></svg>
-      <ul id="legend" hidden>
-        <li><b>Left to right:</b> the position, the moves the engine considered, then the replies it checked.</li>
-        <li><b>Colour:</b> green = good for the engine, red = bad. <b>Size:</b> how many positions it searched below that move.</li>
-        <li><b>Dashed:</b> the engine only proved the move is no better than its best, then stopped looking at it (<i>alpha-beta pruning</i>).</li>
-        <li><b>&#9986; refuted:</b> the one reply that was enough to rule the move out, so its other replies were never checked.</li>
-      </ul>
-    </details>
 
     <div id="promo" hidden>
       <span>Promote to:</span>
@@ -50,7 +41,23 @@
       <button data-p="b">Bishop</button>
       <button data-p="n">Knight</button>
     </div>
+      </section>
+      <aside class="right">
+    <details id="think" open>
+      <summary>How the engine thought</summary>
+      <p id="think-sum">The diagram appears when the engine starts thinking.</p>
+      <svg id="graph" viewBox="0 0 560 380" role="img" aria-label="Search tree for the engine's last move" hidden></svg>
+      <ul id="legend" hidden>
+        <li><b>Left to right:</b> the position, the moves the engine considered, then the replies it checked.</li>
+        <li><b>Colour:</b> green = good for the engine, red = bad. <b>Size:</b> how many positions it searched below that move.</li>
+        <li><b>Dashed:</b> the engine only proved the move is no better than its best, then stopped looking at it (<i>alpha-beta pruning</i>).</li>
+        <li><b>&#9986; refuted:</b> the one reply that was enough to rule the move out, so its other replies were never checked.</li>
+      </ul>
+    </details>
+      </aside>
+    </div>
   </main>
+  <script src="graph.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

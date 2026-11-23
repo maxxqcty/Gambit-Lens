@@ -10,16 +10,19 @@
 #include "movegen.h"
 #include "search.h"
 
+// Sends a message to the web page while the search is still running (the engine runs in a Web
+// Worker). The page uses these to animate the search tree depth by depth.
+EM_JS(void, js_post_trace, (const char* json), {
+    if (typeof postMessage === 'function') postMessage({type : 'trace', json : UTF8ToString(json)});
+});
+
 namespace {
 Board game;
-std::string reply;      // storage for strings returned to JavaScript (valid until the next call)
-std::string traceJson;  // the last search tree, as JSON, for the "how the engine thinks" diagram
+std::string reply;  // storage for strings returned to JavaScript (valid until the next call)
 bool initialised = false;
 
 // Writes one tree node as JSON. Scores are always from the point of view of the side that was to
 // move at the root (the engine): positive = good for the engine. Replies (ply 2) are negated for that.
-// Each candidate keeps only its last few replies: the search order puts the improving replies and
-// the final "refutation" (the cutoff) at the end.
 void writeNode(std::string& out, const TraceNode& n, int ply) {
     const int score = ply == 1 ? n.score : -n.score;
     out += "{\"m\":\"" + moveToUci(n.move) + "\",\"s\":" + std::to_string(score) +
@@ -51,6 +54,18 @@ void writeNode(std::string& out, const TraceNode& n, int ply) {
         out += "]";
     }
     out += "}";
+}
+
+// The whole snapshot of one completed search depth.
+std::string snapshotJson(const SearchResult& r, const TraceNode& root) {
+    std::string best = r.best.isNull() ? "" : moveToUci(r.best);
+    std::string out = "{\"depth\":" + std::to_string(r.depth) + ",\"score\":" + std::to_string(r.score) +
+                      ",\"nodes\":" + std::to_string(r.nodes) + ",\"best\":\"" + best + "\",\"moves\":[";
+    for (size_t i = 0; i < root.children.size(); i++) {
+        if (i) out += ",";
+        writeNode(out, root.children[i], 1);
+    }
+    return out + "]}";
 }
 
 void ensureInit() {
@@ -85,8 +100,8 @@ EMSCRIPTEN_KEEPALIVE int engine_play_move(const char* uci) {
 }
 
 // Thinks for at most `movetimeMs` and looks at most `maxDepth` half-moves ahead (a lower depth
-// makes the engine weaker: this is how the difficulty levels work). Returns the best move in
-// UCI form ("" if there is none).
+// makes the engine weaker: this is how the difficulty levels work). After each completed depth it
+// posts the search tree so far to the page. Returns the best move in UCI form ("" if none).
 EMSCRIPTEN_KEEPALIVE const char* engine_best_move(int movetimeMs, int maxDepth) {
     ensureInit();
     SearchLimits lim;
@@ -94,21 +109,14 @@ EMSCRIPTEN_KEEPALIVE const char* engine_best_move(int movetimeMs, int maxDepth) 
     lim.depth = maxDepth < 1 ? 1 : (maxDepth > 64 ? 64 : maxDepth);
     TraceNode root;
     lim.trace = &root;
+    lim.onInfo = [&root](const SearchResult& r, int64_t) {
+        const std::string json = snapshotJson(r, root);
+        js_post_trace(json.c_str());
+    };
     SearchResult r = search(game, lim);
     reply = r.best.isNull() ? "" : moveToUci(r.best);
-
-    traceJson = "{\"depth\":" + std::to_string(r.depth) + ",\"score\":" + std::to_string(r.score) +
-                ",\"nodes\":" + std::to_string(r.nodes) + ",\"best\":\"" + reply + "\",\"moves\":[";
-    for (size_t i = 0; i < root.children.size(); i++) {
-        if (i) traceJson += ",";
-        writeNode(traceJson, root.children[i], 1);
-    }
-    traceJson += "]}";
     return reply.c_str();
 }
-
-// The search tree of the last engine_best_move call, as JSON (valid until the next call).
-EMSCRIPTEN_KEEPALIVE const char* engine_trace_json() { return traceJson.c_str(); }
 
 EMSCRIPTEN_KEEPALIVE const char* engine_fen() {
     ensureInit();

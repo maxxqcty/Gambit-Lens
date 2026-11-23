@@ -12,7 +12,6 @@ const ready = createEngine().then((Module) => {
     legalMoves: Module.cwrap('engine_legal_moves', 'string', []),
     result: Module.cwrap('engine_result', 'number', []),
     inCheck: Module.cwrap('engine_in_check', 'number', []),
-    traceJson: Module.cwrap('engine_trace_json', 'string', []),
   };
   api.newGame();
 });
@@ -27,7 +26,6 @@ onmessage = async (e) => {
     case 'setPosition': value = api.setPosition(arg); break;
     case 'play': value = api.playMove(arg); break;
     case 'think': value = api.bestMove(arg.ms, arg.depth); break;
-    case 'trace': value = JSON.parse(api.traceJson() || 'null'); break;
     case 'state':
       value = {
         fen: api.fen(),
