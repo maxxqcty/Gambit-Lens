@@ -34,8 +34,17 @@ function call(cmd, arg) {
 
 const boardEl = document.getElementById('board');
 const statusEl = document.getElementById('status');
-const sideEl = document.getElementById('side');
-const levelEl = document.getElementById('level');
+// The two segmented controls are radio groups; these wrappers read and set them like <select> elements.
+const segment = (name) => ({
+  get value() { return document.querySelector(`input[name=${name}]:checked`).value; },
+  set value(v) { document.querySelector(`input[name=${name}][value=${v}]`).checked = true; },
+  addEventListener: (type, fn) => document.querySelectorAll(`input[name=${name}]`).forEach((i) => i.addEventListener(type, fn)),
+});
+const sideEl = segment('side');
+const levelEl = segment('level');
+const turnEl = document.querySelector('.turn');
+const resultEl = document.getElementById('result');
+const toastEl = document.getElementById('toast');
 const promoEl = document.getElementById('promo');
 
 let state = null;        // {fen, legal, result, inCheck}
@@ -47,6 +56,7 @@ let pendingPromo = null; // {from, to} waiting for a piece choice
 let gen = 0;             // bumped by every "new game"; work started in an older game is ignored
 let animateNext = false; // the next position change is a move just played: animate it
 let introNext = true;    // the next position is a fresh game: pieces rise onto the board
+let tipsTimer = 0;       // hides the "how to use the board" pill after a few seconds
 
 // The 3D board. If the browser cannot do WebGL this stays null and the flat board is used instead.
 let view = null;
@@ -63,18 +73,36 @@ if (view) {
   boardEl.classList.add('is3d');
   boardEl.removeAttribute('role');
   boardEl.removeAttribute('aria-label');
-  document.getElementById('hint3d').hidden = false;
+  document.getElementById('toolbar').hidden = false;
+  document.getElementById('reset-view').addEventListener('click', () => view.resetView());
+  document.getElementById('help').addEventListener('click', () => showTips(true));
 
   // Tell the 3D view how much of the window the overlays cover, so the board stays centred in the free space.
-  const hudTop = document.querySelector('.hud-top'), hudBottom = document.querySelector('.hud-bottom');
+  const brand = document.querySelector('.brand'), dock = document.querySelector('.dock');
   const syncInsets = () => {
-    const top = window.innerWidth < 760 ? hudTop.getBoundingClientRect().bottom : 0;   // on wide screens the title sits in a corner
-    view.setInsets(top, window.innerHeight - hudBottom.getBoundingClientRect().top);
+    const top = window.innerWidth < 760 ? brand.getBoundingClientRect().bottom : 0;   // on wide screens the title sits in a corner
+    const bottom = window.innerHeight - dock.getBoundingClientRect().top;
+    document.documentElement.style.setProperty('--dock-h', `${Math.round(dock.getBoundingClientRect().height)}px`);
+    view.setInsets(top, bottom);
   };
-  new ResizeObserver(syncInsets).observe(hudTop);
-  new ResizeObserver(syncInsets).observe(hudBottom);
+  new ResizeObserver(syncInsets).observe(brand);
+  new ResizeObserver(syncInsets).observe(dock);
   window.addEventListener('resize', syncInsets);
   syncInsets();
+  try { if (!localStorage.getItem('chess-tips-seen')) { showTips(false); localStorage.setItem('chess-tips-seen', '1'); } }
+  catch (e) { showTips(false); }
+}
+
+// A short "how to use the board" pill: shown on the first visit, and again whenever "?" is pressed.
+function showTips(force) {
+  clearTimeout(tipsTimer);
+  toastEl.classList.remove('leaving');
+  toastEl.hidden = false;
+  toastEl.style.animation = 'none'; void toastEl.offsetWidth; toastEl.style.animation = '';   // replay the fade-in
+  tipsTimer = setTimeout(() => {
+    toastEl.classList.add('leaving');
+    tipsTimer = setTimeout(() => { toastEl.hidden = true; }, 450);
+  }, force ? 6500 : 8000);
 }
 
 const files = 'abcdefgh';
@@ -164,19 +192,48 @@ function render() {
 
 function updateStatus() {
   const stm = sideToMove(state.fen);
+  turnEl.dataset.side = stm;
+  let mode;
   if (state.result !== 0) {
-    if (state.result === 1) {
-      statusEl.textContent = `Checkmate! ${stm === 'w' ? 'Black' : 'White'} wins.`;
-    } else {
-      statusEl.textContent = RESULT_TEXT[state.result] + '.';
-    }
+    mode = 'over';
+    statusEl.textContent = state.result === 1
+      ? `Checkmate · ${stm === 'w' ? 'Black' : 'White'} wins`
+      : RESULT_TEXT[state.result];
+    scheduleResultCard();
   } else if (busy) {
+    mode = 'thinking';
     statusEl.textContent = 'Engine is thinking…';
   } else {
     const youToMove = (stm === 'w') === humanWhite;
-    statusEl.textContent = (youToMove ? 'Your move' : 'Engine to move') + (state.inCheck ? ' (check!)' : '.');
+    mode = state.inCheck ? 'check' : 'turn';
+    statusEl.textContent = (youToMove ? 'Your move' : 'Engine to move') + (state.inCheck ? ' · check!' : '');
   }
+  turnEl.dataset.state = mode;
 }
+
+// The game-over card appears a moment after the last piece lands, once per game.
+let resultShownFor = -1, resultTimer = 0;
+function scheduleResultCard() {
+  if (resultShownFor === gen) return;
+  resultShownFor = gen;
+  const g = gen;
+  clearTimeout(resultTimer);
+  resultTimer = setTimeout(() => {
+    if (g !== gen) return;
+    const stm = sideToMove(state.fen);
+    const mated = state.result === 1;
+    const winnerWhite = stm === 'b';                 // checkmate: the side to move has lost
+    document.getElementById('result-title').textContent = mated ? 'Checkmate' : 'Draw';
+    document.getElementById('result-eyebrow').textContent = mated ? 'Game over' : 'Game drawn';
+    document.getElementById('result-sub').textContent = mated
+      ? (winnerWhite === humanWhite ? 'You win. Well played!' : `The engine wins as ${winnerWhite ? 'White' : 'Black'}.`)
+      : RESULT_TEXT[state.result] + '.';
+    resultEl.hidden = false;
+    resultEl.querySelector('.primary').focus({ preventScroll: true });
+  }, view ? 900 : 200);
+}
+document.getElementById('result-new').addEventListener('click', () => newGame());
+document.getElementById('result-close').addEventListener('click', () => { resultEl.hidden = true; });
 
 async function refresh() {
   state = await call('state');
@@ -262,6 +319,7 @@ async function newGame() {
   promoEl.hidden = true;
   busy = true;
   introNext = true; animateNext = false;
+  resultEl.hidden = true; clearTimeout(resultTimer);
   if (view) view.setOrientation(humanWhite, !state);      // turn to face your side (instantly on first load)
   await call('newGame');
   await refresh();
@@ -275,4 +333,4 @@ sideEl.addEventListener('change', newGame);
 newGame();
 
 // Handy for automated checks from the browser console.
-window.__chess = { get state() { return state; }, view };
+window.__chess = { get state() { return state; }, view, call, refresh };

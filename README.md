@@ -29,7 +29,7 @@ Needs the Emscripten SDK (`C:\Users\Admin\emsdk\emsdk_env.ps1`), then `make wasm
 | `src/wasm_api.cpp` | the functions JavaScript calls |
 | `web/engine.js`, `web/engine.wasm` | the compiled engine |
 | `web/board3d.js` | the 3D board: models, lighting, camera, animation (drawing only, no chess rules) |
-| `web/vendor/` | three.js r160 (MIT licence) used by the 3D board; also `LICENSE-three.txt` |
+| `web/vendor/` | three.js r160 (MIT licence) for the 3D board, and the bundled fonts (Manrope + Cormorant Garamond, SIL OFL; see `vendor/fonts/README.txt`) |
 | `web/worker.js`, `web/app.js`, `web/index.html`, `web/style.css` | the page and the game logic around the engine |
 
 The terminal/UCI versions, tests and self-play tool were removed; they are still in git history

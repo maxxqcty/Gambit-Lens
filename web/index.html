@@ -2,50 +2,83 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0d11">
   <title>Chess Engine</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 41 50'%3E%3Cpolygon fill='%23e3bd6e' points='4.0,48.8 1.6,40.0 2.4,29.6 6.4,20.8 11.2,13.6 15.2,8.0 17.6,2.4 20.0,8.8 24.0,12.8 31.2,19.2 37.6,26.4 39.2,32.0 36.0,36.0 31.2,34.4 28.0,30.4 24.8,33.6 22.4,38.4 26.4,44.0 28.8,48.8'/%3E%3C/svg%3E">
+  <link rel="preload" href="vendor/fonts/manrope-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="vendor/fonts/cormorant-garamond-600.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main>
-    <header class="hud-top">
-      <h1>Chess Engine</h1>
-      <p class="sub">A chess engine written from scratch in C++, running in your browser as WebAssembly.</p>
+    <header class="brand">
+      <svg class="mark" viewBox="0 0 41 50" aria-hidden="true"><polygon points="4.0,48.8 1.6,40.0 2.4,29.6 6.4,20.8 11.2,13.6 15.2,8.0 17.6,2.4 20.0,8.8 24.0,12.8 31.2,19.2 37.6,26.4 39.2,32.0 36.0,36.0 31.2,34.4 28.0,30.4 24.8,33.6 22.4,38.4 26.4,44.0 28.8,48.8"/></svg>
+      <div>
+        <h1>Chess Engine</h1>
+        <p class="tag">Built from scratch in C++ · running as WebAssembly</p>
+      </div>
     </header>
+
+    <div class="toolbar" id="toolbar" hidden>
+      <button class="icon" id="reset-view" type="button" title="Reset the view" aria-label="Reset the view">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+      </button>
+      <button class="icon" id="help" type="button" title="How to use the board" aria-label="Show tips">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.9"/><path d="M12 17.2v.1"/></svg>
+      </button>
+    </div>
 
     <div id="board" role="grid" aria-label="Chess board"></div>
 
-    <div class="hud-bottom">
-      <p id="status" role="status">Loading engine…</p>
+    <div class="toast" id="toast" role="note" hidden>
+      <span><b>Drag</b> to rotate</span><i></i><span><b>Scroll</b> to zoom</span><i></i><span><b>Double-click</b> to reset</span>
+    </div>
+
+    <div class="result" id="result" role="dialog" aria-labelledby="result-title" hidden>
+      <p class="eyebrow" id="result-eyebrow">Game over</p>
+      <h2 id="result-title">Checkmate</h2>
+      <p class="result-sub" id="result-sub">White wins</p>
+      <div class="result-actions">
+        <button class="primary" id="result-new" type="button">New game</button>
+        <button class="ghost" id="result-close" type="button">Review board</button>
+      </div>
+    </div>
+
+    <section class="dock" aria-label="Game controls">
+      <div class="turn" data-state="loading" data-side="w">
+        <span class="disc" aria-hidden="true"></span>
+        <p id="status" role="status">Loading engine…</p>
+      </div>
 
       <div class="controls">
-        <label>Play as
-          <select id="side">
-            <option value="white">White</option>
-            <option value="black">Black</option>
-          </select>
-        </label>
-        <label>Difficulty
-          <select id="level">
-            <option value="easy">Easy</option>
-            <option value="medium" selected>Medium</option>
-            <option value="hard">Hard</option>
-          </select>
-        </label>
-        <button id="new">New game</button>
+        <fieldset class="seg">
+          <legend>Play as</legend>
+          <div class="track">
+            <label><input type="radio" name="side" value="white" checked><span>White</span></label>
+            <label><input type="radio" name="side" value="black"><span>Black</span></label>
+          </div>
+        </fieldset>
+        <fieldset class="seg">
+          <legend>Level</legend>
+          <div class="track">
+            <label><input type="radio" name="level" value="easy"><span>Easy</span></label>
+            <label><input type="radio" name="level" value="medium" checked><span>Medium</span></label>
+            <label><input type="radio" name="level" value="hard"><span>Hard</span></label>
+          </div>
+        </fieldset>
+        <button class="primary" id="new" type="button">New game</button>
       </div>
 
       <div id="promo" hidden>
-        <span>Promote to:</span>
-        <button data-p="q">Queen</button>
-        <button data-p="r">Rook</button>
-        <button data-p="b">Bishop</button>
-        <button data-p="n">Knight</button>
+        <span class="promo-label">Promote to</span>
+        <button type="button" data-p="q"><b>&#9813;&#xFE0E;</b>Queen</button>
+        <button type="button" data-p="r"><b>&#9814;&#xFE0E;</b>Rook</button>
+        <button type="button" data-p="b"><b>&#9815;&#xFE0E;</b>Bishop</button>
+        <button type="button" data-p="n"><b>&#9816;&#xFE0E;</b>Knight</button>
       </div>
-
-      <p class="hint3d" id="hint3d" hidden>Drag anywhere to rotate the board, scroll to zoom, double-click to reset the view.</p>
-    </div>
+    </section>
   </main>
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
