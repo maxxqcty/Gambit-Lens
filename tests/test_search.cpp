@@ -120,3 +120,19 @@ TEST(search_move_ordering_reduces_nodes_without_changing_scores) {
         CHECK_EQ(search(a, off).score, search(b, on).score);
     }
 }
+
+TEST(search_quiescence_avoids_losing_the_queen_for_a_defended_pawn) {
+    // Qxd5?? exd5. At depth 1 the horizon hides the recapture unless quiescence looks at captures.
+    const char* fen = "4k3/8/4p3/3p4/8/8/8/3QK3 w - - 0 1";
+    Board b;
+    b.setFen(fen);
+    SearchLimits lim;
+    lim.depth = 1;
+    lim.useTT = false;
+    lim.useQuiescence = false;
+    CHECK_EQ(moveToUci(search(b, lim).best), std::string("d1d5"));  // shows the horizon problem
+    lim.useQuiescence = true;
+    SearchResult r = search(b, lim);
+    CHECK(moveToUci(r.best) != "d1d5");
+    CHECK(r.score > 500);  // still a queen against two pawns
+}

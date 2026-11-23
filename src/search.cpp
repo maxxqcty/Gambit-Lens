@@ -13,6 +13,30 @@ struct Searcher {
 
     Searcher(Board& board, const SearchLimits& l) : b(board), limits(l) {}
 
+    // Quiescence search: at the depth limit, keep playing captures and promotions until the
+    // position is "quiet", so we never score a position in the middle of an exchange
+    // (the "horizon effect": e.g. taking a defended pawn with the queen looks free if we stop
+    // before the recapture).
+    // "Stand pat": the side to move may also decline to capture, so the static score is a floor.
+    int quiesce(int alpha, int beta) {
+        nodes++;
+        int standPat = evaluate(b);
+        if (standPat >= beta) return beta;
+        if (standPat > alpha) alpha = standPat;
+
+        MoveList list;
+        generateCaptures(b, list);
+        if (limits.useOrdering) orderMoves(b, list, Move{});
+        for (int i = 0; i < list.count; i++) {
+            b.makeMove(list.moves[i]);
+            int score = -quiesce(-beta, -alpha);
+            b.unmakeMove();
+            if (score >= beta) return beta;
+            if (score > alpha) alpha = score;
+        }
+        return alpha;
+    }
+
     // Negamax with alpha-beta pruning.
     //
     // Negamax: a position is worth the NEGATIVE of the best score the opponent can get from it,
@@ -21,8 +45,12 @@ struct Searcher {
     // opponent will allow. If a move scores >= beta the opponent would never let us get here,
     // so the remaining moves can be skipped without changing the answer.
     int alphaBeta(int depth, int alpha, int beta, int ply) {
+        if (depth == 0) {
+            if (limits.useQuiescence) return quiesce(alpha, beta);
+            nodes++;
+            return evaluate(b);
+        }
         nodes++;
-        if (depth == 0) return evaluate(b);
 
         MoveList list;
         generateMoves(b, list);
