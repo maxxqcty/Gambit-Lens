@@ -1,3 +1,7 @@
+#include <atomic>
+#include <chrono>
+#include <thread>
+
 #include "bench.h"
 #include "board.h"
 #include "eval.h"
@@ -135,4 +139,45 @@ TEST(search_quiescence_avoids_losing_the_queen_for_a_defended_pawn) {
     SearchResult r = search(b, lim);
     CHECK(moveToUci(r.best) != "d1d5");
     CHECK(r.score > 500);  // still a queen against two pawns
+}
+
+TEST(search_respects_movetime_and_returns_a_legal_move) {
+    Board b;
+    b.setFen(Board::START_FEN);
+    SearchLimits lim;
+    lim.movetimeMs = 200;
+    auto t0 = std::chrono::steady_clock::now();
+    SearchResult r = search(b, lim);
+    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+    CHECK(ms < 300);
+    CHECK(r.depth >= 1);
+    CHECK(!parseUciMove(b, moveToUci(r.best)).isNull());
+    CHECK_EQ(b.toFen(), std::string(Board::START_FEN));  // board restored after an aborted search
+}
+
+TEST(search_stops_on_request_with_the_last_completed_depth) {
+    Board b;
+    b.setFen("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
+    std::string before = b.toFen();
+    std::thread stopper([] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        stopSearch = true;
+    });
+    auto t0 = std::chrono::steady_clock::now();
+    SearchResult r = search(b, SearchLimits{});  // depth 64: would run "forever"
+    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+    stopper.join();
+    CHECK(ms < 1000);
+    CHECK(r.depth >= 1 && r.depth < 64);
+    CHECK(!parseUciMove(b, moveToUci(r.best)).isNull());
+    CHECK_EQ(b.toFen(), before);
+}
+
+TEST(search_iterative_deepening_reports_the_requested_depth) {
+    Board b;
+    b.setFen(Board::START_FEN);
+    SearchLimits lim;
+    lim.depth = 4;
+    SearchResult r = search(b, lim);
+    CHECK_EQ(r.depth, 4);
 }

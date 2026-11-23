@@ -1,5 +1,6 @@
 // Search: look ahead through the tree of moves to pick the best one.
 #pragma once
+#include <atomic>
 #include <cstdint>
 
 #include "board.h"
@@ -23,6 +24,10 @@ struct SearchResult {
     int depth = 0;       // depth of the last completed search
     uint64_t nodes = 0;
 };
+
+// Set to true (from another thread) to make a running search stop and return the best move of
+// the last completed depth. search() clears it when it starts.
+extern std::atomic<bool> stopSearch;
 
 SearchResult search(Board& board, const SearchLimits& limits);
 

@@ -1,5 +1,5 @@
 CXX      ?= g++
-CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Isrc
+CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Isrc -pthread
 LDFLAGS  ?= -static
 
 LIB_SRCS  := $(filter-out src/main.cpp,$(wildcard src/*.cpp))
