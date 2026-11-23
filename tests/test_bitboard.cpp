@@ -1,11 +1,6 @@
 #include "bitboard.h"
 #include "test.h"
 
-struct BbInit {
-    BbInit() { initBitboards(); }
-};
-static BbInit bbInit;
-
 TEST(bitboard_popcount_and_lsb) {
     CHECK_EQ(popcount(0xFFULL), 8);
     CHECK_EQ(lsb(squareBb(37)), 37);
