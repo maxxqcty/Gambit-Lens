@@ -1,3 +1,4 @@
+#include "bench.h"
 #include "board.h"
 #include "eval.h"
 #include "movegen.h"
@@ -75,7 +76,47 @@ TEST(search_alpha_beta_matches_plain_negamax) {
         Board b;
         b.setFen(fen);
         int want = plainNegamax(b, 3, 0);
-        SearchResult r = searchFen(fen, 3);
+        // Pure fixed-depth alpha-beta (no quiescence, no table): ordering must not change the score.
+        SearchLimits lim;
+        lim.depth = 3;
+        lim.useQuiescence = false;
+        lim.useTT = false;
+        SearchResult r = search(b, lim);
         CHECK_EQ(r.score, want);
+    }
+}
+
+// Total nodes searched over the benchmark positions with the given options.
+static uint64_t benchNodes(int depth, bool ordering) {
+    uint64_t total = 0;
+    for (int i = 0; i < BENCH_FEN_COUNT; i++) {
+        Board b;
+        CHECK(b.setFen(BENCH_FENS[i]));
+        SearchLimits lim;
+        lim.depth = depth;
+        lim.useOrdering = ordering;
+        lim.useQuiescence = false;
+        lim.useTT = false;
+        total += search(b, lim).nodes;
+    }
+    return total;
+}
+
+TEST(search_move_ordering_reduces_nodes_without_changing_scores) {
+    uint64_t unordered = benchNodes(4, false);
+    uint64_t ordered = benchNodes(4, true);
+    std::printf("    nodes at depth 4: unordered %llu, ordered %llu\n",
+                static_cast<unsigned long long>(unordered), static_cast<unsigned long long>(ordered));
+    CHECK(ordered < unordered);
+    for (int i = 0; i < BENCH_FEN_COUNT; i++) {
+        Board a, b;
+        a.setFen(BENCH_FENS[i]);
+        b.setFen(BENCH_FENS[i]);
+        SearchLimits off, on;
+        off.depth = on.depth = 3;
+        off.useQuiescence = on.useQuiescence = false;
+        off.useTT = on.useTT = false;
+        off.useOrdering = false;
+        CHECK_EQ(search(a, off).score, search(b, on).score);
     }
 }

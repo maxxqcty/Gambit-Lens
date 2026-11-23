@@ -11,6 +11,10 @@ constexpr int INF = 32000;
 struct SearchLimits {
     int depth = 64;           // maximum depth in plies
     int64_t movetimeMs = 0;   // 0 = no time limit
+    // Switches for each improvement, so tests and benchmarks can measure them one at a time.
+    bool useOrdering = true;
+    bool useQuiescence = true;
+    bool useTT = true;
 };
 
 struct SearchResult {
@@ -21,3 +25,6 @@ struct SearchResult {
 };
 
 SearchResult search(Board& board, const SearchLimits& limits);
+
+// Empty the transposition table (call between unrelated games/searches in tests and benchmarks).
+void searchClearTT();
