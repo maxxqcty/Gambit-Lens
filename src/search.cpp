@@ -97,6 +97,10 @@ struct Searcher {
         checkStop();
         if (stopped) return 0;
 
+        // A position that already occurred in this game or line can be repeated again, so it
+        // is scored as a draw. (Checked before the table: the table knows nothing about history.)
+        if (b.isRepetition()) return 0;
+
         // Have we searched this position before, at least this deeply?
         const uint64_t key = b.hash();
         Move ttMove;
@@ -114,6 +118,7 @@ struct Searcher {
         MoveList list;
         generateMoves(b, list);
         if (list.count == 0) return b.inCheck() ? -MATE + ply : 0;  // checkmate or stalemate
+        if (b.isFiftyMoveDraw() || b.insufficientMaterial()) return 0;
         if (limits.useOrdering) orderMoves(b, list, ttMove);
 
         const int originalAlpha = alpha;

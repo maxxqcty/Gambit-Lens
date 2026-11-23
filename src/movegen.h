@@ -21,3 +21,8 @@ void generateCaptures(Board& board, MoveList& list);
 
 // Parse "e2e4" / "e7e8q". Returns a null move (from == to) if the text is not a legal move.
 Move parseUciMove(Board& board, const std::string& text);
+
+enum class GameResult { ONGOING, CHECKMATE, STALEMATE, DRAW_REPETITION, DRAW_FIFTY, DRAW_MATERIAL };
+
+// Has the game ended? Checkmate and stalemate take priority; repetition means threefold.
+GameResult gameResult(Board& board);

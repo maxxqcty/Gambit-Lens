@@ -38,6 +38,15 @@ public:
     bool squareAttacked(Square s, Color by) const;
     bool inCheck() const { return squareAttacked(kingSquare(stm_), opposite(stm_)); }
 
+    // Draw rules.
+    // How many EARLIER times the current position (same side to move, castling, en passant) has
+    // occurred since the last pawn move or capture. 1 = second occurrence; 2 = threefold repetition.
+    int repetitionCount() const;
+    bool isRepetition() const { return repetitionCount() >= 1; }
+    bool isFiftyMoveDraw() const { return halfmove_ >= 100; }
+    // Neither side can possibly checkmate: K v K, K+minor v K, or only same-coloured bishops.
+    bool insufficientMaterial() const;
+
     // Number of moves made since setFen (for repetition detection).
     int plyCount() const { return static_cast<int>(history_.size()); }
     // Hash of the position `back` moves ago (0 = current position).

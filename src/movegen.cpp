@@ -141,3 +141,13 @@ Move parseUciMove(Board& board, const std::string& text) {
     }
     return Move{};
 }
+
+GameResult gameResult(Board& board) {
+    MoveList list;
+    generateMoves(board, list);
+    if (list.count == 0) return board.inCheck() ? GameResult::CHECKMATE : GameResult::STALEMATE;
+    if (board.insufficientMaterial()) return GameResult::DRAW_MATERIAL;
+    if (board.isFiftyMoveDraw()) return GameResult::DRAW_FIFTY;
+    if (board.repetitionCount() >= 2) return GameResult::DRAW_REPETITION;
+    return GameResult::ONGOING;
+}

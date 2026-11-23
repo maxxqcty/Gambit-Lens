@@ -252,6 +252,30 @@ uint64_t Board::hashBack(int back) const {
     return idx >= 0 ? keyHistory_[idx] : 0;
 }
 
+int Board::repetitionCount() const {
+    // Positions can only repeat since the last irreversible move (pawn move or capture), and
+    // only after an even number of plies (same side to move).
+    int count = 0;
+    const int size = static_cast<int>(keyHistory_.size());
+    for (int back = 2; back <= halfmove_ && back <= size; back += 2)
+        if (keyHistory_[size - back] == key_) count++;
+    return count;
+}
+
+bool Board::insufficientMaterial() const {
+    Bitboard heavy = 0;
+    for (int c = 0; c < 2; c++) heavy |= pieces_[c][PAWN] | pieces_[c][ROOK] | pieces_[c][QUEEN];
+    if (heavy) return false;
+    const int knights = popcount(pieces_[WHITE][KNIGHT] | pieces_[BLACK][KNIGHT]);
+    const Bitboard bishops = pieces_[WHITE][BISHOP] | pieces_[BLACK][BISHOP];
+    if (knights + popcount(bishops) <= 1) return true;
+    if (knights == 0) {
+        const Bitboard darkSquares = 0xAA55AA55AA55AA55ULL;  // a1 is dark
+        return (bishops & darkSquares) == 0 || (bishops & ~darkSquares) == 0;
+    }
+    return false;
+}
+
 void Board::makeMove(Move m) {
     const Color us = stm_, them = opposite(us);
     const PieceType pt = mailbox_[m.from];
