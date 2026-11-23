@@ -20,14 +20,6 @@ const worker = new Worker('worker.js');
 let nextId = 1;
 const pending = new Map();
 worker.onmessage = (e) => {
-  if (e.data.type === 'trace') {            // a search tree snapshot, posted while the engine is thinking
-    if (thinkingGen === gen) {                                          // ignore a stale game's search
-      const snap = JSON.parse(e.data.json);
-      thinkSumEl.textContent = `Engine thinking: ${snap.depth} half-moves ahead, ${snap.nodes.toLocaleString()} positions searched.`;
-      graph.enqueue(snap);
-    }
-    return;
-  }
   const resolve = pending.get(e.data.id);
   pending.delete(e.data.id);
   if (resolve) resolve(e.data.value);
@@ -45,26 +37,6 @@ const statusEl = document.getElementById('status');
 const sideEl = document.getElementById('side');
 const levelEl = document.getElementById('level');
 const promoEl = document.getElementById('promo');
-const thinkSumEl = document.getElementById('think-sum');   // screen-reader-only status line
-let hint = null;         // {candidate, reply}: move the player is hovering in the graph
-const graph = new SearchGraph(document.getElementById('graph'), {
-  onHover: (info) => { hint = info; applyHint(); },
-});
-
-// Highlights, on the board, the move of the bead the mouse is over (no text, just squares).
-function applyHint() {
-  for (const el of boardEl.children) el.classList.remove('hint', 'hint2');
-  if (!hint) return;
-  const mark = (uci, cls) => {
-    if (!uci) return;
-    for (const sq of [uci.slice(0, 2), uci.slice(2, 4)]) {
-      const el = boardEl.querySelector(`[data-sq=${sq}]`);
-      if (el) el.classList.add(cls);
-    }
-  };
-  mark(hint.reply, 'hint2');
-  mark(hint.candidate, 'hint');
-}
 
 let state = null;        // {fen, legal, result, inCheck}
 let humanWhite = true;
@@ -73,7 +45,6 @@ let lastMove = null;     // [from, to]
 let busy = true;         // true while the engine is thinking or loading
 let pendingPromo = null; // {from, to} waiting for a piece choice
 let gen = 0;             // bumped by every "new game"; work started in an older game is ignored
-let thinkingGen = -1;    // the game generation the engine is currently thinking for
 
 const files = 'abcdefgh';
 const sqName = (file, rank) => files[file] + (rank + 1);
@@ -137,7 +108,6 @@ function render() {
       boardEl.appendChild(el);
     }
   }
-  applyHint();
   updateStatus();
 }
 
@@ -165,19 +135,14 @@ async function refresh() {
 async function engineTurn() {
   if (state.result !== 0) return;
   const g = gen;
-  thinkingGen = g;
   busy = true;
   render();
   const level = LEVELS[levelEl.value];
   const started = performance.now();
-  graph.begin(parsePieces(state.fen));
   const move = await call('think', level);
   if (g !== gen) return;                    // a new game started while it was thinking: drop this move
-  graph.finish();
-  thinkSumEl.textContent = 'Engine finished thinking.';
   const wait = level.minMs - (performance.now() - started);
   if (wait > 0) await sleep(wait);
-  await graph.idle();                       // let the animation finish before the piece moves
   if (g !== gen) return;
   if (move) {
     await call('play', move);
@@ -243,7 +208,6 @@ async function newGame() {
   pendingPromo = null;
   promoEl.hidden = true;
   busy = true;
-  graph.reset();
   await call('newGame');
   await refresh();
   busy = false;

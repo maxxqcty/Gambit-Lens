@@ -10,7 +10,7 @@ wasm: web/engine.js
 web/engine.js: $(SRCS) $(wildcard src/*.h)
 	em++ $(SRCS) -std=c++17 -O2 -Isrc \
 	  -sALLOW_MEMORY_GROWTH=1 -sMODULARIZE=1 -sEXPORT_NAME=createEngine \
-	  -sEXPORTED_FUNCTIONS="$(EXPORTS)" -sEXPORTED_RUNTIME_METHODS="['cwrap','UTF8ToString']" \
+	  -sEXPORTED_FUNCTIONS="$(EXPORTS)" -sEXPORTED_RUNTIME_METHODS="['cwrap']" \
 	  -o $@
 
 clean:

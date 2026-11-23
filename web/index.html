@@ -11,8 +11,6 @@
     <h1>Chess Engine</h1>
     <p class="sub">A chess engine written from scratch in C++, running in your browser as WebAssembly.</p>
 
-    <div class="layout">
-      <section class="left">
     <div id="board" role="grid" aria-label="Chess board"></div>
     <p id="status" role="status">Loading engine…</p>
 
@@ -33,7 +31,6 @@
       <button id="new">New game</button>
     </div>
 
-
     <div id="promo" hidden>
       <span>Promote to:</span>
       <button data-p="q">Queen</button>
@@ -41,28 +38,7 @@
       <button data-p="b">Bishop</button>
       <button data-p="n">Knight</button>
     </div>
-      </section>
-      <aside class="right">
-        <div class="holo">
-          <canvas id="graph" tabindex="0" role="img"
-            aria-label="Animated 3D web showing the moves the engine considered. Drag to rotate; arrow keys also rotate."></canvas>
-          <div class="scan" aria-hidden="true"></div>
-        </div>
-        <p id="think-sum" class="sr-only" aria-live="polite"></p>
-        <details id="explain">
-          <summary title="What am I looking at?">?</summary>
-          <ul>
-            <li><b>Three layers, left to right:</b> the position (the ring), the moves the engine considered (best at the top), and the replies it checked.</li>
-            <li><b>Colour:</b> teal = good for the engine, amber = about even, orange/red = bad. <b>Size:</b> how many positions it searched below that move.</li>
-            <li><b>Dim, dotted strands:</b> moves it only proved were no better than its best, then dropped (alpha-beta pruning).</li>
-            <li><b>Bright pulses:</b> the line of play it chose.</li>
-            <li><b>Hover</b> a bead to see its move on the board. <b>Drag</b> to rotate, <b>double-click</b> to reset the view.</li>
-          </ul>
-        </details>
-      </aside>
-    </div>
   </main>
-  <script src="graph.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
