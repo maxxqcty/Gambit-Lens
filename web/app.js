@@ -252,6 +252,8 @@ async function engineTurn() {
   const wait = level.minMs - (performance.now() - started);
   if (wait > 0) await sleep(wait);
   if (g !== gen) return;
+  if (view) await view.idle();              // let your own piece finish landing before the engine answers
+  if (g !== gen) return;
   if (move) {
     await call('play', move);
     lastMove = [move.slice(0, 2), move.slice(2, 4)];

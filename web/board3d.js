@@ -240,7 +240,7 @@ export function createBoard3D(container, handlers = {}) {
   };
   const obj3 = (entry) => entry.obj;
 
-  function slide(entry, toSq, dur) {
+  function slide(entry, toSq, dur, capture) {
     const from = entry.obj.position.clone();
     const { x, z } = squareXZ(toSq);
     const lift = entry.obj.userData.type === 'n' ? 0.8 : 0.3;
@@ -249,13 +249,42 @@ export function createBoard3D(container, handlers = {}) {
     tween(dur, (k) => {
       const e = ease(k);
       entry.obj.position.set(from.x + (x - from.x) * e, BOARD_TOP + Math.sin(k * Math.PI) * lift, from.z + (z - from.z) * e);
-    });
+    }, () => landed(entry, toSq, capture));
     return dur;
+  }
+
+  // When a piece arrives: it squashes a little, as if it had weight, and a ring ripples out from its square.
+  function landed(entry, sq, capture) {
+    const obj = entry.obj;
+    tween(240, (k) => {
+      const s = Math.sin(k * Math.PI);
+      obj.scale.set(1 + 0.06 * s, 1 - 0.1 * s, 1 + 0.06 * s);
+    }, () => obj.scale.setScalar(1));
+    ripple(sq, capture);
+  }
+
+  // ---- your own piece: lifted off the board while selected, then set down again ----
+  const LIFT = 0.2;
+  let lifted = null;                                      // {entry, ready}: the currently selected piece
+  function setDown(entry) {
+    const inner = entry.obj.children[0], from = inner.position.y;
+    if (from === 0) return;
+    tween(200, (k) => { inner.position.y = from * (1 - ease(k)); });
+  }
+  function liftSelected(sq) {
+    const entry = sq ? pieceMap.get(sq) : null;
+    if (lifted && lifted.entry === entry) return;
+    if (lifted) { const old = lifted; lifted = null; setDown(old.entry); }
+    if (!entry) return;
+    const me = lifted = { entry, ready: false };
+    const inner = entry.obj.children[0], from = inner.position.y;
+    tween(180, (k) => { inner.position.y = from + (LIFT - from) * ease(k); }, () => { me.ready = true; });
   }
 
   function rebuild(next, intro) {
     for (const e of pieceMap.values()) pieceLayer.remove(e.obj);
     pieceMap.clear();
+    lifted = null;
     let i = 0;
     for (const [sq, ch] of Object.entries(next)) {
       const obj = makePiece(ch);
@@ -267,8 +296,16 @@ export function createBoard3D(container, handlers = {}) {
     dirty = true;
   }
 
+  const samePosition = (next) => {
+    const squares = Object.keys(next);
+    return squares.length === pieceMap.size && squares.every((sq) => pieceMap.has(sq) && pieceMap.get(sq).ch === next[sq]);
+  };
+
   // next: {"e4": "P", ...}. opts: {lastMove: [from,to], animate, intro}
   function setPosition(next, opts = {}) {
+    // Nothing changed? Then leave any running animation alone. (The page redraws once more right after your
+    // own move; fast-forwarding here would make your move appear instantly instead of sliding.)
+    if (initialised && !opts.intro && samePosition(next)) return;
     finishAnimations();
     if (!initialised || opts.intro) { rebuild(next, opts.intro); initialised = true; return; }
     const keep = new Map(), removed = new Map(), added = new Map();
@@ -298,10 +335,11 @@ export function createBoard3D(container, handlers = {}) {
     // rebuild the lookup for the new position
     const newMap = new Map(keep);
     let longest = 0;
+    const capture = removed.size > 0;                      // something is left over with no square to go to: it was taken
     for (const m of moves) {
       const a = m.entry.obj.position, b = squareXZ(m.to);
       const dur = animate ? clamp(380 + Math.hypot(a.x - b.x, a.z - b.z) * 70, 380, 850) : 0;
-      if (animate) { slide(m.entry, m.to, dur); longest = Math.max(longest, dur); }
+      if (animate) { slide(m.entry, m.to, dur, capture); longest = Math.max(longest, dur); }
       else { place(m.entry.obj, m.to); }
       if (m.ch !== m.entry.ch) {                           // promotion: the pawn becomes the new piece on arrival
         const entry = m.entry;
@@ -342,10 +380,29 @@ export function createBoard3D(container, handlers = {}) {
   const dotGeo = new THREE.CircleGeometry(0.16, 32), ringGeo = new THREE.RingGeometry(0.34, 0.45, 48);
   const dots = [], rings = [];
   let pulsing = false;
+
+  // A ring that spreads out from a square when a piece lands (orange and bigger for a capture).
+  const rippleGeo = new THREE.RingGeometry(0.3, 0.4, 56);
+  const ripples = [0, 1, 2].map(() => flat(rippleGeo, 0xe3bd6e, 0));
+  let ripplesStarted = 0;
+  function ripple(sq, capture) {
+    ripplesStarted++;
+    const m = ripples.find((r) => !r.visible) || ripples[0];
+    const { x, z } = squareXZ(sq);
+    m.position.set(x, BOARD_TOP + 0.016, z);
+    m.material.color.setHex(capture ? 0xff7a45 : 0xe3bd6e);
+    m.visible = true;
+    const reach = capture ? 2.1 : 1.5;
+    tween(capture ? 650 : 520, (k) => {
+      m.scale.setScalar(0.5 + ease(k) * reach);
+      m.material.opacity = 0.85 * (1 - k) * (1 - k);
+    }, () => { m.visible = false; });
+  }
   const put = (mesh, sq, y = BOARD_TOP + 0.004) => { const { x, z } = squareXZ(sq); mesh.position.set(x, y, z); mesh.visible = true; };
 
   function setHighlights(h = {}) {
     for (const m of [selectedMark, checkMark, ...lastMarks, ...dots, ...rings]) m.visible = false;
+    liftSelected(h.selected);                              // your selected piece floats up off the board
     if (h.lastMove) h.lastMove.forEach((sq, i) => put(lastMarks[i], sq));
     if (h.check) put(checkMark, h.check, BOARD_TOP + 0.006);
     if (h.selected) put(selectedMark, h.selected, BOARD_TOP + 0.008);
@@ -480,6 +537,10 @@ export function createBoard3D(container, handlers = {}) {
       for (const m of rings) m.scale.setScalar(2 - s);
       dirty = true;
     }
+    if (lifted && lifted.ready) {                          // the lifted piece hovers with a gentle bob
+      lifted.entry.obj.children[0].position.y = LIFT + 0.025 * Math.sin(now * 0.006);
+      dirty = true;
+    }
     if (dirty) { updateCamera(); renderer.render(scene, camera); dirty = false; }
   }
   requestAnimationFrame(tick);
@@ -489,9 +550,13 @@ export function createBoard3D(container, handlers = {}) {
     resetView: () => orbitTo(whiteSide ? 0 : Math.PI, DEFAULT.phi, DEFAULT.radius),
     // What is on the board right now (for automated tests): each piece's square, type and 3D position.
     debug: () => ({
-      layer: pieceLayer.children.length, tweens: tweens.length,
-      pieces: [...pieceMap].map(([sq, e]) => ({ sq, ch: e.ch, x: e.obj.position.x, y: e.obj.position.y, z: e.obj.position.z, scale: e.obj.scale.x, type: e.obj.userData.type })),
+      layer: pieceLayer.children.length, tweens: tweens.length, ripples: ripples.filter((r) => r.visible).length, ripplesStarted,
+      lifted: lifted ? lifted.entry.obj.userData.sq : null,
+      pieces: [...pieceMap].map(([sq, e]) => ({ sq, ch: e.ch, x: e.obj.position.x, y: e.obj.position.y, z: e.obj.position.z, scale: e.obj.scale.x,
+        lift: e.obj.children[0].position.y, type: e.obj.userData.type })),
     }),
+    // Resolves once every piece has finished moving (so the engine does not answer on top of your move).
+    idle: () => new Promise((resolve) => { const check = () => (tweens.length === 0 ? resolve() : requestAnimationFrame(check)); check(); }),
     // Jump the camera somewhere exact (for screenshots and tests): {theta, phi, radius, at: [x, y, z]}.
     look(o) {
       if (o.theta !== undefined) cam.theta = o.theta;
