@@ -119,7 +119,13 @@ try {
 } catch (err) {
   console.warn('3D board unavailable, using the flat board:', err);
 }
+let mode = '3d';          // '3d' = the rotatable board; '2d' = the flat top-down board (same game, same panel)
+let flatEl = boardEl;     // where the flat board is drawn: its own element when the 3D board exists, else #board itself
+let badge2d = null;       // the grade badge to show on the flat board: {sq, grade}
 if (view) {
+  flatEl = document.getElementById('board2d');
+  const realSetBadge = view.setBadge;
+  view.setBadge = (sq, grade) => { realSetBadge(sq, grade); badge2d = sq && grade ? { sq, grade } : null; if (mode === '2d' && state) render(); };
   document.body.classList.add('is3d');          // the board becomes the page background; the controls float over it
   boardEl.classList.add('is3d');
   boardEl.removeAttribute('role');
@@ -150,11 +156,35 @@ if (view) {
     document.documentElement.style.setProperty('--dock-h', `${Math.round(dock.getBoundingClientRect().height)}px`);
     const right = movelistOpen && window.innerWidth >= 1000 ? movelistEl.getBoundingClientRect().width + 36 : 0;   // narrower screens: it overlays instead
     view.setInsets(top, bottom, right);
+    // the flat board: the biggest square that fits in the space the panels leave free
+    const reserve = Math.max(top, 84), freeW = window.innerWidth - right, freeH = window.innerHeight - bottom - reserve;
+    const size = Math.max(200, Math.min(freeW - 32, freeH - 8));
+    flatEl.style.setProperty('--b2d', `${Math.round(size)}px`);
+    flatEl.style.setProperty('--b2d-x', `${Math.round(freeW / 2)}px`);
+    flatEl.style.setProperty('--b2d-y', `${Math.round(reserve + freeH / 2)}px`);
   };
   new ResizeObserver(syncInsets).observe(brand);
   new ResizeObserver(syncInsets).observe(dock);
   window.addEventListener('resize', syncInsets);
   setMovelist(movelistOpen, false);
+
+  // 2D / 3D switch
+  const viewBtn = document.getElementById('view-toggle'), resetBtn = document.getElementById('reset-view');
+  const setMode = (m, remember = true) => {
+    mode = m;
+    document.body.classList.toggle('is2d', m === '2d');
+    viewBtn.textContent = m === '2d' ? '3D' : '2D';
+    const label = m === '2d' ? 'Switch to the 3D board' : 'Switch to the 2D board';
+    viewBtn.title = label; viewBtn.setAttribute('aria-label', label); viewBtn.setAttribute('aria-pressed', String(m === '2d'));
+    resetBtn.hidden = m === '2d';
+    if (remember) { try { localStorage.setItem('chess-view', m); } catch (e) { /* ignore */ } }
+    if (m === '2d') boardEl.setAttribute('aria-hidden', 'true'); else { boardEl.removeAttribute('aria-hidden'); flatEl.innerHTML = ''; }
+    syncInsets();
+    if (state) render();
+  };
+  viewBtn.addEventListener('click', () => setMode(mode === '2d' ? '3d' : '2d'));
+  window.__setMode = setMode;
+  try { if (localStorage.getItem('chess-view') === '2d') setMode('2d', false); } catch (e) { /* default: 3D */ }
   try { if (!localStorage.getItem('chess-tips-seen')) { showTips(false); localStorage.setItem('chess-tips-seen', '1'); } }
   catch (e) { showTips(false); }
 }
@@ -234,9 +264,10 @@ function render() {
       targets: [...targets.keys()].map((sq) => ({ sq, capture: !!pieces[sq] || (isPawn && sq[0] !== shownSelected[0]) })),
     });
     updateStatus();
-    return;
+    if (mode !== '2d') return;
   }
-  boardEl.innerHTML = '';
+  const grid = flatEl;
+  grid.innerHTML = '';
   for (let r = 0; r < 8; r++) {
     for (let f = 0; f < 8; f++) {
       const rank = humanWhite ? 7 - r : r;
@@ -259,10 +290,14 @@ function render() {
         span.textContent = GLYPH[p] + '\uFE0E';  // VS15: force text (not emoji) rendering
         el.appendChild(span);
       }
+      if (badge2d && badge2d.sq === name) {
+        const g = badge2d.grade;
+        el.insertAdjacentHTML('beforeend', `<i class="gdot sqb" style="--c:${g.color}" title="${g.label}">${g.symbol}</i>`);
+      }
       if (f === 0) el.insertAdjacentHTML('beforeend', `<span class="coord rank">${rank + 1}</span>`);
       if (r === 7) el.insertAdjacentHTML('beforeend', `<span class="coord file">${files[file]}</span>`);
       el.addEventListener('click', () => onSquare(name));
-      boardEl.appendChild(el);
+      grid.appendChild(el);
     }
   }
   updateStatus();
@@ -346,7 +381,7 @@ async function engineTurn() {
   const wait = level.minMs - (performance.now() - started);
   if (wait > 0) await sleep(wait);
   if (g !== gen) return;
-  if (view) await view.idle();              // let your own piece finish landing before the engine answers
+  if (view && mode === '3d') await view.idle();              // let your own piece finish landing before the engine answers
   await Promise.race([review.settled(), sleep(1800)]);       // ...and give your move's grade a moment to appear first
   if (g !== gen) return;
   if (move) {
@@ -544,5 +579,5 @@ newGame();
 // Handy for automated checks from the browser console.
 window.__chess = {
   get state() { return state; }, get busy() { return busy; }, get selected() { return selected; }, get humanWhite() { return humanWhite; },
-  get viewPly() { return viewPly; }, goToPly, backToGame, currentPgn, view, call, refresh, review,
+  get viewPly() { return viewPly; }, get mode() { return mode; }, goToPly, backToGame, currentPgn, view, call, refresh, review,
 };

@@ -427,3 +427,27 @@ button.mv[aria-current] { background: rgba(227, 189, 110, 0.24); box-shadow: ins
 
 .ml-chart.blank::after { content: 'The evaluation graph appears here once you play a move'; position: absolute; inset: 0; display: grid; place-items: center; padding: 0 22px; text-align: center; font-size: 0.86rem; color: var(--ink-2); pointer-events: none; }
 .ml-chart.blank .ml-axis { display: none; }
+
+/* ---------------------------------------------------------------- 2D mode: the same page, with a flat top-down board instead of the 3D scene ---------------- */
+#board2d { display: none; }
+.viewmode { font: 800 0.8rem var(--font-ui); letter-spacing: 0.02em; }
+body.is2d {
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 58%, rgba(60, 92, 120, 0.28) 0%, transparent 70%),
+    radial-gradient(ellipse 110% 90% at 50% 40%, #232834 0%, #12151b 60%, #07080b 100%) fixed;
+}
+body.is2d #board { display: none; }
+body.is2d #board2d {
+  display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
+  position: fixed; z-index: 0; width: var(--b2d, 480px); height: var(--b2d, 480px); left: var(--b2d-x, 50%); top: var(--b2d-y, 50%);
+  transform: translate(-50%, -50%); border: 7px solid #3a2416; border-radius: 12px; overflow: hidden; user-select: none; pointer-events: auto;
+  box-shadow: 0 0 0 2px rgba(227, 189, 110, 0.55), 0 24px 70px rgba(0, 0, 0, 0.6);
+}
+body.is2d #board2d .sq { font-size: calc(var(--b2d, 480px) / 8 * 0.74); }
+body.is2d #board2d .sq.light { background: #ecd9b0; }
+body.is2d #board2d .sq.dark { background: #a8703f; }
+body.is2d #board2d .piece.w { text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 3px rgba(0, 0, 0, 0.6); }
+body.is2d #board2d .coord { font-size: clamp(0.55rem, calc(var(--b2d, 480px) / 8 * 0.18), 0.85rem); font-weight: 800; opacity: 0.75; color: #3a2416; }
+body.is2d #board2d .sq.dark .coord { color: #f3e6c8; }
+.sq .sqb { position: absolute; z-index: 2; top: 3%; right: 3%; width: 34%; max-width: 30px; aspect-ratio: 1; font-size: 0.7rem; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
+body.is2d .toast { display: none; }

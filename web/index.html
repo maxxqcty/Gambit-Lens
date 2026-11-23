@@ -25,6 +25,7 @@
       <button class="icon" id="moves-toggle" type="button" title="Moves and grades" aria-label="Show the move list" aria-pressed="false">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>
       </button>
+      <button class="icon viewmode" id="view-toggle" type="button" title="Switch to the 2D board" aria-label="Switch to the 2D board" aria-pressed="false">2D</button>
       <button class="icon" id="reset-view" type="button" title="Reset the view" aria-label="Reset the view">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
       </button>
@@ -34,6 +35,7 @@
     </div>
 
     <div id="board" role="grid" aria-label="Chess board"></div>
+    <div id="board2d" role="grid" aria-label="Chess board (2D)"></div>
 
     <div class="toast" id="toast" role="note" hidden>
       <span><b>Drag</b> to rotate</span><i></i><span><b>Scroll</b> to zoom</span><i></i><span><b>Double-click</b> to reset</span>
