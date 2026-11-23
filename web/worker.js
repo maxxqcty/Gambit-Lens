@@ -7,7 +7,7 @@ const ready = createEngine().then((Module) => {
     newGame: Module.cwrap('engine_new_game', null, []),
     setPosition: Module.cwrap('engine_set_position', 'number', ['string']),
     playMove: Module.cwrap('engine_play_move', 'number', ['string']),
-    bestMove: Module.cwrap('engine_best_move', 'string', ['number']),
+    bestMove: Module.cwrap('engine_best_move', 'string', ['number', 'number']),
     fen: Module.cwrap('engine_fen', 'string', []),
     legalMoves: Module.cwrap('engine_legal_moves', 'string', []),
     result: Module.cwrap('engine_result', 'number', []),
@@ -25,7 +25,7 @@ onmessage = async (e) => {
     case 'newGame': api.newGame(); value = api.fen(); break;
     case 'setPosition': value = api.setPosition(arg); break;
     case 'play': value = api.playMove(arg); break;
-    case 'think': value = api.bestMove(arg); break;
+    case 'think': value = api.bestMove(arg.ms, arg.depth); break;
     case 'state':
       value = {
         fen: api.fen(),

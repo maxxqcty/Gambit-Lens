@@ -45,11 +45,14 @@ EMSCRIPTEN_KEEPALIVE int engine_play_move(const char* uci) {
     return 1;
 }
 
-// Thinks for `movetimeMs` and returns the best move in UCI form ("" if there is none).
-EMSCRIPTEN_KEEPALIVE const char* engine_best_move(int movetimeMs) {
+// Thinks for at most `movetimeMs` and looks at most `maxDepth` half-moves ahead (a lower depth
+// makes the engine weaker: this is how the difficulty levels work). Returns the best move in
+// UCI form ("" if there is none).
+EMSCRIPTEN_KEEPALIVE const char* engine_best_move(int movetimeMs, int maxDepth) {
     ensureInit();
     SearchLimits lim;
     lim.movetimeMs = movetimeMs;
+    lim.depth = maxDepth < 1 ? 1 : (maxDepth > 64 ? 64 : maxDepth);
     SearchResult r = search(game, lim);
     reply = r.best.isNull() ? "" : moveToUci(r.best);
     return reply.c_str();

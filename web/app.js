@@ -6,6 +6,12 @@ const GLYPH = {
   K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟',  // solid glyphs for both colours, coloured with CSS
   k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟',
 };
+// Difficulty = how many half-moves the engine may look ahead (depth) and how long it may think (ms).
+const LEVELS = {
+  easy:   { depth: 2,  ms: 300 },
+  medium: { depth: 4,  ms: 1000 },
+  hard:   { depth: 64, ms: 2000 },
+};
 const RESULT_TEXT = ['', 'Checkmate', 'Stalemate', 'Draw by repetition', 'Draw by the fifty-move rule', 'Draw by insufficient material'];
 
 const worker = new Worker('worker.js');
@@ -127,7 +133,7 @@ async function engineTurn() {
   if (state.result !== 0) return;
   busy = true;
   render();
-  const move = await call('think', Number(levelEl.value));
+  const move = await call('think', LEVELS[levelEl.value]);
   if (move) {
     await call('play', move);
     lastMove = [move.slice(0, 2), move.slice(2, 4)];
