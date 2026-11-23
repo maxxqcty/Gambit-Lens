@@ -7,11 +7,13 @@ const GLYPH = {
   k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟',
 };
 // Difficulty = how many half-moves the engine may look ahead (depth) and how long it may think (ms).
+// minMs is a pause so quick replies do not feel instant; it does not change how well the engine plays.
 const LEVELS = {
-  easy:   { depth: 2,  ms: 300 },
-  medium: { depth: 4,  ms: 1000 },
-  hard:   { depth: 64, ms: 2000 },
+  easy:   { depth: 2,  ms: 300,  minMs: 700 },
+  medium: { depth: 4,  ms: 1000, minMs: 600 },
+  hard:   { depth: 64, ms: 2000, minMs: 0 },
 };
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const RESULT_TEXT = ['', 'Checkmate', 'Stalemate', 'Draw by repetition', 'Draw by the fifty-move rule', 'Draw by insufficient material'];
 
 const worker = new Worker('worker.js');
@@ -133,7 +135,11 @@ async function engineTurn() {
   if (state.result !== 0) return;
   busy = true;
   render();
-  const move = await call('think', LEVELS[levelEl.value]);
+  const level = LEVELS[levelEl.value];
+  const started = performance.now();
+  const move = await call('think', level);
+  const wait = level.minMs - (performance.now() - started);
+  if (wait > 0) await sleep(wait);
   if (move) {
     await call('play', move);
     lastMove = [move.slice(0, 2), move.slice(2, 4)];
