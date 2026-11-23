@@ -11,3 +11,7 @@ and prints nodes searched and time. Fewer nodes for the same depth means the sea
 
 Unordered alpha-beta, depth 4 (test `search_move_ordering_reduces_nodes_without_changing_scores`): 179,832 nodes.
 With ordering, depth 4: 44,844 nodes.
+| 4 | + transposition table | 5 | total nodes 313240 in 139 ms |
+| 4 | (same build) | 7 | total nodes 5576430 in 2428 ms |
+
+TT effect (test `search_tt_reduces_nodes`, depth 6, five positions): 2,752,370 nodes without table, 1,213,733 with.

@@ -6,12 +6,30 @@
 #include "eval.h"
 #include "movegen.h"
 #include "ordering.h"
+#include "tt.h"
 
 std::atomic<bool> stopSearch{false};
 
 namespace {
 
 using Clock = std::chrono::steady_clock;
+
+TranspositionTable ttable;  // shared by all searches; sized on first use
+constexpr int TT_DEFAULT_MB = 16;
+
+// Mate scores count plies from the ROOT (MATE - ply). A table entry may be reused at a
+// different ply, so it stores the distance from the entry's own position instead.
+constexpr int MATE_BOUND = MATE - 1000;
+int toTT(int score, int ply) {
+    if (score >= MATE_BOUND) return score + ply;
+    if (score <= -MATE_BOUND) return score - ply;
+    return score;
+}
+int fromTT(int score, int ply) {
+    if (score >= MATE_BOUND) return score - ply;
+    if (score <= -MATE_BOUND) return score + ply;
+    return score;
+}
 
 struct Searcher {
     Board& b;
@@ -79,19 +97,44 @@ struct Searcher {
         checkStop();
         if (stopped) return 0;
 
+        // Have we searched this position before, at least this deeply?
+        const uint64_t key = b.hash();
+        Move ttMove;
+        TTEntry entry;
+        if (limits.useTT && ttable.probe(key, entry)) {
+            ttMove = entry.move;
+            if (entry.depth >= depth) {
+                int s = fromTT(entry.score, ply);
+                if (entry.bound == BOUND_EXACT) return s < alpha ? alpha : (s > beta ? beta : s);
+                if (entry.bound == BOUND_LOWER && s >= beta) return beta;
+                if (entry.bound == BOUND_UPPER && s <= alpha) return alpha;
+            }
+        }
+
         MoveList list;
         generateMoves(b, list);
         if (list.count == 0) return b.inCheck() ? -MATE + ply : 0;  // checkmate or stalemate
-        if (limits.useOrdering) orderMoves(b, list, Move{});
+        if (limits.useOrdering) orderMoves(b, list, ttMove);
 
+        const int originalAlpha = alpha;
+        Move bestMove;
         for (int i = 0; i < list.count; i++) {
             b.makeMove(list.moves[i]);
             int score = -alphaBeta(depth - 1, -beta, -alpha, ply + 1);
             b.unmakeMove();
             if (stopped) return 0;
-            if (score >= beta) return beta;
-            if (score > alpha) alpha = score;
+            if (score >= beta) {
+                if (limits.useTT) ttable.store(key, list.moves[i], toTT(beta, ply), depth, BOUND_LOWER);
+                return beta;
+            }
+            if (score > alpha) {
+                alpha = score;
+                bestMove = list.moves[i];
+            }
         }
+        if (limits.useTT)
+            ttable.store(key, bestMove, toTT(alpha, ply), depth,
+                         alpha > originalAlpha ? BOUND_EXACT : BOUND_UPPER);
         return alpha;
     }
 
@@ -117,10 +160,11 @@ struct Searcher {
 
 }  // namespace
 
-void searchClearTT() {}
+void searchClearTT() { ttable.clear(); }
 
 SearchResult search(Board& board, const SearchLimits& limits) {
     stopSearch = false;
+    if (limits.useTT && ttable.empty()) ttable.resize(TT_DEFAULT_MB);
     SearchResult result;
     MoveList list;
     generateMoves(board, list);
