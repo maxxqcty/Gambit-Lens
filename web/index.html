@@ -22,6 +22,9 @@
     </header>
 
     <div class="toolbar" id="toolbar" hidden>
+      <button class="icon" id="moves-toggle" type="button" title="Moves and grades" aria-label="Show the move list" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>
+      </button>
       <button class="icon" id="reset-view" type="button" title="Reset the view" aria-label="Reset the view">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
       </button>
@@ -36,10 +39,33 @@
       <span><b>Drag</b> to rotate</span><i></i><span><b>Scroll</b> to zoom</span><i></i><span><b>Double-click</b> to reset</span>
     </div>
 
+    <div class="feedback" id="feedback" role="status" aria-live="polite" hidden>
+      <span class="fb-badge" aria-hidden="true"></span>
+      <div>
+        <p class="fb-title"></p>
+        <p class="fb-detail"></p>
+        <p class="fb-eval"></p>
+      </div>
+    </div>
+
+    <aside class="movelist" id="movelist" aria-label="Moves and grades" hidden>
+      <header>
+        <h2>Moves</h2>
+        <span id="ml-status"></span>
+        <button class="icon small" id="ml-close" type="button" aria-label="Close the move list">&times;</button>
+      </header>
+      <ol id="ml-rows"></ol>
+      <footer>
+        <p>Grades come from the built-in engine (about club strength), so treat them as a guide, not a verdict.</p>
+        <ul id="ml-legend"></ul>
+      </footer>
+    </aside>
+
     <div class="result" id="result" role="dialog" aria-labelledby="result-title" hidden>
       <p class="eyebrow" id="result-eyebrow">Game over</p>
       <h2 id="result-title">Checkmate</h2>
       <p class="result-sub" id="result-sub">White wins</p>
+      <div class="result-review" id="result-review"></div>
       <div class="result-actions">
         <button class="primary" id="result-new" type="button">New game</button>
         <button class="ghost" id="result-close" type="button">Review board</button>

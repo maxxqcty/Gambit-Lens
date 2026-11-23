@@ -185,3 +185,89 @@ body.is3d .toast { display: flex; position: absolute; z-index: 2; left: 50%; bot
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------------------------------------------------------------- move review: grade badges, feedback card, move list, summary */
+.gdot {
+  display: inline-grid; place-items: center; flex: none; width: 1.35rem; height: 1.35rem; border-radius: 50%;
+  font: 800 0.62rem/1 var(--font-ui); font-style: normal; letter-spacing: -0.02em; color: #fff; background: var(--c, #8089a0);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), inset 0 0 0 1.5px rgba(255, 255, 255, 0.38);
+}
+.gdot.none { background: rgba(255, 255, 255, 0.1); color: var(--ink-3); box-shadow: none; }
+.gdot.pending, .spinner { background: transparent; box-shadow: none; position: relative; }
+.gdot.pending::after, .spinner::after {
+  content: ''; width: 0.85rem; height: 0.85rem; border-radius: 50%; box-sizing: border-box;
+  border: 2px solid rgba(255, 255, 255, 0.2); border-top-color: var(--gold); animation: spin 0.8s linear infinite;
+}
+.spinner { display: grid; place-items: center; width: 100%; height: 100%; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.feedback {
+  display: flex; align-items: center; gap: 12px; max-width: min(430px, calc(100% - 24px)); padding: 10px 18px 10px 11px;
+  border-radius: 16px; cursor: pointer; background: var(--glass-strong);
+  border: 1px solid color-mix(in srgb, var(--c, #8089a0) 60%, transparent);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 24px color-mix(in srgb, var(--c, #8089a0) 22%, transparent);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: fbIn 0.35s var(--ease) both;
+}
+@keyframes fbIn { from { opacity: 0; transform: translateY(-8px); } }
+.fb-badge {
+  display: grid; place-items: center; flex: none; width: 2.4rem; height: 2.4rem; border-radius: 50%; color: #fff;
+  font: 800 1rem/1 var(--font-ui); background: var(--c); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4), 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+.feedback[data-state='pending'] .fb-badge { background: rgba(255, 255, 255, 0.08); box-shadow: none; }
+.fb-title { margin: 0; font-weight: 800; font-size: 0.98rem; color: var(--c); }
+.feedback[data-state='pending'] .fb-title { color: var(--ink-2); font-weight: 700; }
+.fb-detail { margin: 2px 0 0; font-size: 0.82rem; color: var(--ink-2); }
+.fb-eval { margin: 3px 0 0; font-size: 0.7rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.fb-detail:empty, .fb-eval:empty { display: none; }
+
+.movelist {
+  display: flex; flex-direction: column; width: min(262px, 100%); border-radius: var(--radius); overflow: hidden;
+  background: var(--glass); border: 1px solid var(--stroke);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45);
+}
+.movelist header { display: flex; align-items: center; gap: 10px; padding: 12px 12px 6px 16px; }
+.movelist h2 { margin: 0; font: 600 1.4rem/1 var(--font-display); }
+#ml-status { flex: 1; font-size: 0.72rem; color: var(--ink-3); }
+.icon.small { width: 30px; height: 30px; border-radius: 9px; font-size: 1.2rem; line-height: 1; }
+#ml-rows { list-style: none; margin: 0; padding: 2px 8px 8px; overflow-y: auto; flex: 1; min-height: 56px; }
+#ml-rows li { display: grid; grid-template-columns: 1.9rem 1fr 1fr; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 8px; font-size: 0.86rem; }
+#ml-rows li:nth-child(odd) { background: rgba(255, 255, 255, 0.035); }
+#ml-rows .num { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.mv { display: flex; align-items: center; gap: 6px; min-height: 1.7rem; }
+.mv b { font-weight: 700; }
+.mv.mine b { color: var(--gold); }
+.movelist footer { padding: 8px 14px 12px; border-top: 1px solid var(--stroke); }
+.movelist footer p { margin: 0 0 8px; font-size: 0.7rem; line-height: 1.4; color: var(--ink-3); }
+#ml-legend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; font-size: 0.72rem; color: var(--ink-2); }
+#ml-legend li { display: flex; align-items: center; gap: 6px; }
+
+/* the grade summary on the game-over card */
+.result { width: min(440px, calc(100% - 32px)); }
+.result-review { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 0 20px; text-align: left; }
+.result-review:empty { display: none; }
+.sum-col { padding: 10px 12px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--stroke); }
+.sum-who { margin: 0; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
+.sum-acc { margin: 2px 0 8px; font: 600 2.1rem/1 var(--font-display); }
+.sum-acc small { display: block; margin-top: 2px; font: 600 0.66rem var(--font-ui); color: var(--ink-3); }
+.sum-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); font-size: 0.78rem; }
+.muted { color: var(--ink-3); font-size: 0.75rem; }
+
+/* flat (no WebGL) layout: the feedback card and the move list simply sit in the page */
+.feedback { align-self: flex-start; }
+.movelist { align-self: stretch; width: 100%; max-height: 360px; }
+
+/* 3D layout: the card floats at the top centre, the move list on the right edge */
+body.is3d .feedback { position: absolute; z-index: 3; top: 18px; left: 0; right: 0; margin-inline: auto; width: max-content; pointer-events: auto; }
+body.is3d .movelist {
+  position: absolute; z-index: 3; top: 72px; right: 18px; bottom: calc(var(--dock-h, 110px) + 32px); max-height: 600px;
+  width: 262px; pointer-events: auto; align-self: auto;
+}
+@media (max-width: 760px) {
+  body.is3d .feedback { top: auto; bottom: calc(var(--dock-h, 150px) + 18px); }
+  body.is3d .movelist { top: 64px; right: 10px; left: 10px; width: auto; bottom: calc(var(--dock-h, 150px) + 18px); max-height: none; }
+  .result-review { grid-template-columns: 1fr; }
+}
+
+/* the serif face defaults to old-style digits (a "1" that looks like "I"); use ordinary ones for numbers */
+.sum-acc, .result h2 { font-variant-numeric: lining-nums; }

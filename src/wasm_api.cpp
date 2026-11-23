@@ -4,6 +4,7 @@
 
 #include <string>
 
+#include "analysis.h"
 #include "bitboard.h"
 #include "board.h"
 #include "movegen.h"
@@ -55,6 +56,52 @@ EMSCRIPTEN_KEEPALIVE const char* engine_best_move(int movetimeMs, int maxDepth) 
     lim.depth = maxDepth < 1 ? 1 : (maxDepth > 64 ? 64 : maxDepth);
     SearchResult r = search(game, lim);
     reply = r.best.isNull() ? "" : moveToUci(r.best);
+    return reply.c_str();
+}
+
+// Reviews one move for the move-grading feature. Looks at the position `fen` (about `movetimeMs` ms, at most
+// `maxDepth` half-moves), finds the best move, and scores the move `uci` that was actually played.
+// Returns JSON; this uses its own board, so it never disturbs the game in progress.
+EMSCRIPTEN_KEEPALIVE const char* engine_analyze(const char* fen, const char* uci, int movetimeMs, int maxDepth) {
+    ensureInit();
+    MoveAnalysis a;
+    if (!analyzeMove(fen, uci, movetimeMs, maxDepth, a)) {
+        reply = "{\"ok\":false}";
+        return reply.c_str();
+    }
+    reply = "{\"ok\":true,\"best\":\"" + a.bestMove + "\",\"bestScore\":" + std::to_string(a.bestScore) +
+            ",\"playedScore\":" + std::to_string(a.playedScore) + ",\"isBest\":" + (a.playedIsBest ? "true" : "false") +
+            ",\"depth\":" + std::to_string(a.depth) + ",\"legalCount\":" + std::to_string(a.legalCount) +
+            ",\"sacrifice\":" + std::to_string(a.sacrifice) + ",\"fenAfter\":\"" + a.fenAfter + "\"}";
+    return reply.c_str();
+}
+
+// Replays opening lines (one per row, UCI moves separated by spaces) from the start position and returns the
+// FEN after every move, one per row. A line with an illegal move stops there and adds "!ERR line move text".
+EMSCRIPTEN_KEEPALIVE const char* engine_replay_lines(const char* text) {
+    ensureInit();
+    reply.clear();
+    std::string all(text), row;
+    int lineNo = 0;
+    for (size_t pos = 0; pos <= all.size(); pos++) {
+        if (pos < all.size() && all[pos] != '\n') { row += all[pos]; continue; }
+        Board b;
+        std::string token;
+        int moveNo = 0;
+        row += ' ';
+        for (char c : row) {
+            if (c != ' ') { token += c; continue; }
+            if (token.empty()) continue;
+            Move m = parseUciMove(b, token);
+            if (m.isNull()) { reply += "!ERR " + std::to_string(lineNo) + " " + std::to_string(moveNo) + " " + token + "\n"; break; }
+            b.makeMove(m);
+            reply += b.toFen() + "\n";
+            moveNo++;
+            token.clear();
+        }
+        row.clear();
+        lineNo++;
+    }
     return reply.c_str();
 }
 

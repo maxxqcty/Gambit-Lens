@@ -417,6 +417,39 @@ export function createBoard3D(container, handlers = {}) {
     dirty = true;
   }
 
+  // ---------------------------------------------------------------- a badge floating over a square (the grade of your move)
+  const badgeTextures = new Map();
+  function badgeTexture(symbol, color) {
+    const key = symbol + color;
+    if (badgeTextures.has(key)) return badgeTextures.get(key);
+    const c = document.createElement('canvas'); c.width = c.height = 160;
+    const g = c.getContext('2d');
+    g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 14; g.shadowOffsetY = 4;
+    g.beginPath(); g.arc(80, 76, 56, 0, Math.PI * 2); g.fillStyle = color; g.fill();
+    g.shadowColor = 'transparent'; g.lineWidth = 7; g.strokeStyle = 'rgba(255,255,255,0.92)'; g.stroke();
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `800 ${symbol.length > 1 ? 52 : 64}px system-ui, "Segoe UI", sans-serif`;
+    g.fillText(symbol, 80, 80);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    badgeTextures.set(key, t);
+    return t;
+  }
+  let badge = null;                                        // {sprite, sq}
+  function setBadge(sq, spec) {
+    if (badge) { scene.remove(badge.sprite); badge.sprite.material.dispose(); badge = null; }
+    dirty = true;
+    if (!sq || !spec) return;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: badgeTexture(spec.symbol, spec.color), transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+    sprite.renderOrder = 20; sprite.raycast = () => {};
+    const { x, z } = squareXZ(sq);
+    sprite.position.set(x, BOARD_TOP + 1.85, z);
+    sprite.scale.setScalar(0.001);
+    scene.add(sprite);
+    badge = { sprite, sq };
+    tween(340, (k) => sprite.scale.setScalar(Math.max(0.001, 0.95 * ease(k) * (1 + 0.18 * Math.sin(k * Math.PI)))));
+  }
+
   // ---------------------------------------------------------------- camera: drag to orbit, wheel/pinch to zoom
   const cam = { theta: 0, phi: 0.88, radius: 19.5, vtheta: 0, vphi: 0, target: new THREE.Vector3(0, 0.15, 0.35) };
   const DEFAULT = { phi: 0.88, radius: 19.5 };
@@ -424,16 +457,17 @@ export function createBoard3D(container, handlers = {}) {
 
   // Overlays (title, controls) cover the top/bottom of the window. `insets` is how many pixels they take,
   // so the board can be centred in, and fitted to, the space that is left.
-  const insets = { top: 0, bottom: 0 };
+  const insets = { top: 0, bottom: 0, right: 0 };
   let fit = 1;                      // how much farther away the camera must sit for the board to fit this window
   function updateProjection() {
     const w = container.clientWidth, h = container.clientHeight;
     if (!w || !h) return;
-    const freeH = Math.max(160, h - insets.top - insets.bottom);
-    fit = Math.max(h / w, 0.8 * h / freeH, 0.8);
+    const freeH = Math.max(160, h - insets.top - insets.bottom), freeW = Math.max(240, w - insets.right);
+    fit = Math.max(h / freeW, 0.8 * h / freeH, 0.8);
     camera.aspect = w / h;
-    const shift = (insets.top + (h - insets.bottom)) / 2 - h / 2;      // move the picture to the middle of the free area
-    camera.setViewOffset(w, h, 0, -shift, w, h);
+    const shiftY = (insets.top + (h - insets.bottom)) / 2 - h / 2;      // move the picture to the middle of the free area
+    const shiftX = -insets.right / 2;
+    camera.setViewOffset(w, h, -shiftX, -shiftY, w, h);
     camera.updateProjectionMatrix();
     dirty = true;
   }
@@ -537,6 +571,11 @@ export function createBoard3D(container, handlers = {}) {
       for (const m of rings) m.scale.setScalar(2 - s);
       dirty = true;
     }
+    if (badge) {                                           // the grade badge floats gently
+      const { x, z } = squareXZ(badge.sq);
+      badge.sprite.position.set(x, BOARD_TOP + 1.85 + 0.05 * Math.sin(now * 0.004), z);
+      dirty = true;
+    }
     if (lifted && lifted.ready) {                          // the lifted piece hovers with a gentle bob
       lifted.entry.obj.children[0].position.y = LIFT + 0.025 * Math.sin(now * 0.006);
       dirty = true;
@@ -546,12 +585,12 @@ export function createBoard3D(container, handlers = {}) {
   requestAnimationFrame(tick);
 
   return {
-    setPosition, setHighlights, setOrientation,
+    setPosition, setHighlights, setOrientation, setBadge,
     resetView: () => orbitTo(whiteSide ? 0 : Math.PI, DEFAULT.phi, DEFAULT.radius),
     // What is on the board right now (for automated tests): each piece's square, type and 3D position.
     debug: () => ({
       layer: pieceLayer.children.length, tweens: tweens.length, ripples: ripples.filter((r) => r.visible).length, ripplesStarted,
-      lifted: lifted ? lifted.entry.obj.userData.sq : null,
+      lifted: lifted ? lifted.entry.obj.userData.sq : null, badge: badge ? badge.sq : null,
       pieces: [...pieceMap].map(([sq, e]) => ({ sq, ch: e.ch, x: e.obj.position.x, y: e.obj.position.y, z: e.obj.position.z, scale: e.obj.scale.x,
         lift: e.obj.children[0].position.y, type: e.obj.userData.type })),
     }),
@@ -571,15 +610,19 @@ export function createBoard3D(container, handlers = {}) {
       updateCamera(); camera.updateMatrixWorld();
       const r = canvas.getBoundingClientRect(), v = new THREE.Vector3();
       let fallback = null;
-      for (const h of [0.9, 0.7, 0.5, 0.3, 0.12]) {                // top of the piece first: it is the least hidden
-        v.set(x, BOARD_TOP + h, z).project(camera);
+      // Try points above the square's centre (top of a piece first: it is the least hidden), then spots across the
+      // square's surface, in case a piece in front of it is in the way. Returns the first one that really hits it.
+      const spots = [0.9, 0.7, 0.5, 0.3, 0.12].map((h) => [0, h, 0]);
+      for (const dz of [0.3, 0, -0.3, 0.42, -0.42]) for (const dx of [0, 0.3, -0.3, 0.42, -0.42]) spots.push([dx, 0.11, dz]);
+      for (const [dx, h, dz] of spots) {
+        v.set(x + dx, BOARD_TOP + h, z + dz).project(camera);
         const px = r.left + ((v.x + 1) / 2) * r.width, py = r.top + ((1 - v.y) / 2) * r.height;
         fallback = fallback || { x: px, y: py };
         if (pick(px, py) === sq) return { x: px, y: py };
       }
       return fallback;
     },
-    setInsets(top, bottom) { insets.top = Math.max(0, top); insets.bottom = Math.max(0, bottom); updateProjection(); },
+    setInsets(top, bottom, right = 0) { insets.top = Math.max(0, top); insets.bottom = Math.max(0, bottom); insets.right = Math.max(0, right); updateProjection(); },
     camera: cam,
   };
 }

@@ -26,11 +26,37 @@ Needs the Emscripten SDK (`C:\Users\Admin\emsdk\emsdk_env.ps1`), then `make wasm
 | `src/movegen.*` | legal moves, game result |
 | `src/eval.*` | evaluation |
 | `src/search.*`, `src/ordering.*`, `src/tt.*` | search, move ordering, transposition table |
+| `src/analysis.*` | move review: best move vs the move played, and how much material was sacrificed |
 | `src/wasm_api.cpp` | the functions JavaScript calls |
 | `web/engine.js`, `web/engine.wasm` | the compiled engine |
 | `web/board3d.js` | the 3D board: models, lighting, camera, animation (drawing only, no chess rules) |
 | `web/vendor/` | three.js r160 (MIT licence) for the 3D board, and the bundled fonts (Manrope + Cormorant Garamond, SIL OFL; see `vendor/fonts/README.txt`) |
+| `web/grading.js`, `web/review.js`, `web/san.js`, `web/book.js` | move grading rules, the review queue, move notation, the opening book |
+| `web/reviewui.js` | the feedback card, move list and game summary |
 | `web/worker.js`, `web/app.js`, `web/index.html`, `web/style.css` | the page and the game logic around the engine |
 
 The terminal/UCI versions, tests and self-play tool were removed; they are still in git history
 (`git log`, then `git checkout <commit> -- <path>`).
+
+## Move grades
+
+Every move (yours and the engine's) is reviewed by a second copy of the engine running in the background.
+For each move it finds the best move, scores the position after the best move and after the move played,
+and turns the difference into a loss of winning chances:
+
+| Grade | When |
+|-------|------|
+| Brilliant | a good move (loss ≤ 2) that gives up at least a minor piece of material, when not already clearly winning |
+| Best | the engine's own choice (or an equal one) |
+| Excellent / Good | loses at most 2 / 5 winning-chance points |
+| Book | the move leads into a known opening position (`web/book.js`, transpositions count) |
+| Inaccuracy / Mistake / Blunder | loses up to 10 / 20 / more than 20 points |
+| Miss | the opponent just slipped, you had a clear edge to take, and you did not take it |
+
+The grades are only as good as the engine (roughly club strength), so treat them as a guide.
+
+## Tests
+
+    node web/grading.test.mjs     # grading rules and move notation
+    node web/review.test.mjs      # the review queue, with a fake engine
+    node web/book.test.mjs        # every opening line is legal; real positions graded by the compiled engine (needs `make wasm`)
