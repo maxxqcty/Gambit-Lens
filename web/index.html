@@ -48,16 +48,30 @@
       </div>
     </div>
 
+    <div class="historybar" id="historybar" role="status" hidden>
+      <button class="icon small" id="hb-prev" type="button" aria-label="Previous move">&#9664;</button>
+      <span id="hb-text"></span>
+      <button class="icon small" id="hb-next" type="button" aria-label="Next move">&#9654;</button>
+      <button class="primary small" id="hb-live" type="button">Back to game</button>
+    </div>
+
     <aside class="movelist" id="movelist" aria-label="Moves and grades" hidden>
       <header>
-        <h2>Moves</h2>
-        <span id="ml-status"></span>
+        <div class="ml-title"><h2>Moves</h2><span id="ml-status"></span></div>
         <button class="icon small" id="ml-close" type="button" aria-label="Close the move list">&times;</button>
       </header>
+      <p class="ml-acc" id="ml-acc" hidden></p>
+      <svg class="ml-graph empty" id="ml-graph" viewBox="0 0 240 64" preserveAspectRatio="none" role="img"
+        aria-label="Evaluation graph. Click it to jump to a move."></svg>
       <ol id="ml-rows"></ol>
+      <div class="ml-detail" id="ml-detail" hidden></div>
       <footer>
-        <p>Grades come from the built-in engine (about club strength), so treat them as a guide, not a verdict.</p>
-        <ul id="ml-legend"></ul>
+        <div class="ml-actions">
+          <button class="ghost small" id="ml-pgn" type="button">Copy PGN</button>
+          <button class="ghost small" id="ml-live" type="button" hidden>Back to game</button>
+        </div>
+        <details class="key"><summary>Grade key</summary><ul id="ml-legend"></ul></details>
+        <p class="ml-note">Grades come from the built-in engine (about club strength), so treat them as a guide, not a verdict. Click any move to see it on the board.</p>
       </footer>
     </aside>
 

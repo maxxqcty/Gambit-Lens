@@ -55,6 +55,8 @@ and turns the difference into a loss of winning chances:
 
 The grades are only as good as the engine (roughly club strength), so treat them as a guide.
 
+The moves panel shows an evaluation graph, live accuracy for both sides and every move with its grade. Click a move (or the graph, or use the arrow keys / Home / End inside the panel) to step through the game on the board; Esc or "Back to game" returns. "Copy PGN" exports the game for any chess site or app.
+
 ## Tests
 
     node web/grading.test.mjs     # grading rules and move notation

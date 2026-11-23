@@ -3,7 +3,10 @@
 import { createBoard3D } from './board3d.js';
 import { GRADES } from './grading.js';
 import { Review } from './review.js';
-import { Feedback, renderLegend, renderMoveList, renderSummary } from './reviewui.js';
+import { buildPgn, resultTag } from './pgn.js';
+import {
+  Feedback, plyFromGraphClick, renderAccuracy, renderDetail, renderEvalGraph, renderLegend, renderMoveList, renderSummary,
+} from './reviewui.js';
 
 // Difficulty = how many half-moves the engine may look ahead (depth) and how long it may think (ms).
 // minMs is a pause so quick replies do not feel instant; it does not change how well the engine plays.
@@ -55,6 +58,11 @@ const promoEl = document.getElementById('promo');
 // ---- move review: every move is graded by the second engine ----
 const feedback = new Feedback(document.getElementById('feedback'));
 const mlRows = document.getElementById('ml-rows'), mlStatus = document.getElementById('ml-status');
+const mlGraph = document.getElementById('ml-graph'), mlAcc = document.getElementById('ml-acc'), mlDetail = document.getElementById('ml-detail');
+const historyBar = document.getElementById('historybar');
+mlRows.tabIndex = -1;    // so the list itself can hold keyboard focus when no move is highlighted
+let viewPly = null;      // null = the live game; otherwise how many half-moves of the game are being shown (0 = the start)
+let historyAnim = null;  // the move to animate when stepping one move forwards or back
 renderLegend(document.getElementById('ml-legend'));
 const review = new Review({
   analyze: (fen, uci, ms, depth) => analysisCall('analyze', { fen, uci, ms, depth }),
@@ -64,11 +72,21 @@ const review = new Review({
 review.init().catch(() => {});                            // the opening book loads in the background
 
 let badgeTimer = 0;
-const refreshMoveList = () => renderMoveList(mlRows, mlStatus, review.entries, review.pending);
+const refreshMoveList = () => {
+  const ply = viewPly === null ? review.entries.length : viewPly;
+  const hadFocus = mlRows.contains(document.activeElement);
+  renderMoveList(mlRows, mlStatus, review.entries, review.pending, ply);
+  renderEvalGraph(mlGraph, review.entries, ply);
+  renderAccuracy(mlAcc, review, humanWhite ? 'w' : 'b');
+  renderDetail(mlDetail, viewPly === null ? null : review.entries[viewPly - 1]);
+  // keep the keyboard focus in the list (on the current move, or on the list itself at the start position)
+  if (hadFocus) (mlRows.querySelector('[aria-current]') || mlRows).focus({ preventScroll: true });
+};
 const refreshSummary = () => renderSummary(document.getElementById('result-review'), review, humanWhite ? 'w' : 'b');
 function onGraded(entry) {
   refreshMoveList();
   if (!resultEl.hidden) refreshSummary();
+  if (viewPly !== null) return;                         // no pop-ups while you are looking back through the game
   if (entry.mover !== 'human') return;
   if (!entry.grade) { feedback.hide(); return; }
   feedback.show(entry);
@@ -175,34 +193,44 @@ function sideToMove(fen) { return fen.split(' ')[1]; }
 
 // Is this square worth a pointer cursor? (one of your pieces, or a legal destination)
 function canClick(sq) {
-  if (!state || busy || state.result !== 0 || pendingPromo) return false;
+  if (!state || busy || state.result !== 0 || pendingPromo || viewPly !== null) return false;
   if ((sideToMove(state.fen) === 'w') !== humanWhite) return false;
   const p = parsePieces(state.fen)[sq];
   const mine = p && ((p === p.toUpperCase()) === humanWhite);
   return !!mine || (selected && state.legal.some((m) => m.startsWith(selected + sq)));
 }
 
+// The position being looked at while stepping through the game (viewPly = how many half-moves have been played).
+const historyFen = (k) => (k === 0 ? review.entries[0].fenBefore : review.entries[k - 1].fenAfter);
+const historyLast = (k) => (k === 0 ? null : [review.entries[k - 1].uci.slice(0, 2), review.entries[k - 1].uci.slice(2, 4)]);
+const historyCheck = (k) => k > 0 && !!review.entries[k - 1].check;
+
 function render() {
-  const pieces = parsePieces(state.fen);
-  const stm = sideToMove(state.fen);
+  const live = viewPly === null;
+  const fen = live ? state.fen : historyFen(viewPly);
+  const shownLast = live ? lastMove : historyLast(viewPly);
+  const shownSelected = live ? selected : null;
+  const pieces = parsePieces(fen);
+  const stm = sideToMove(fen);
   let kingInCheck = null;
-  if (state.inCheck) {
+  if (live ? state.inCheck : historyCheck(viewPly)) {
     const king = stm === 'w' ? 'K' : 'k';
     kingInCheck = Object.keys(pieces).find((s) => pieces[s] === king);
   }
   const targets = new Map();
-  if (selected) {
+  if (live && selected) {
     for (const m of state.legal) {
       if (m.startsWith(selected)) targets.set(m.slice(2, 4), true);
     }
   }
   if (view) {                               // ---- 3D board ----
-    view.setPosition(pieces, { lastMove, animate: animateNext, intro: introNext });
-    animateNext = false; introNext = false;
-    const isPawn = selected && pieces[selected] && pieces[selected].toLowerCase() === 'p';
+    if (live) view.setPosition(pieces, { lastMove, animate: animateNext, intro: introNext });
+    else view.setPosition(pieces, { lastMove: historyAnim || undefined, animate: !!historyAnim });
+    animateNext = false; introNext = false; historyAnim = null;
+    const isPawn = shownSelected && pieces[shownSelected] && pieces[shownSelected].toLowerCase() === 'p';
     view.setHighlights({
-      selected, lastMove, check: kingInCheck,
-      targets: [...targets.keys()].map((sq) => ({ sq, capture: !!pieces[sq] || (isPawn && sq[0] !== selected[0]) })),
+      selected: shownSelected, lastMove: shownLast, check: kingInCheck,
+      targets: [...targets.keys()].map((sq) => ({ sq, capture: !!pieces[sq] || (isPawn && sq[0] !== shownSelected[0]) })),
     });
     updateStatus();
     return;
@@ -216,8 +244,8 @@ function render() {
       const el = document.createElement('div');
       el.className = 'sq ' + ((file + rank) % 2 === 0 ? 'dark' : 'light');
       el.dataset.sq = name;
-      if (lastMove && lastMove.includes(name)) el.classList.add('last');
-      if (name === selected) el.classList.add('selected');
+      if (shownLast && shownLast.includes(name)) el.classList.add('last');
+      if (name === shownSelected) el.classList.add('selected');
       if (name === kingInCheck) el.classList.add('check');
       if (targets.has(name)) {
         el.classList.add('target');
@@ -352,7 +380,93 @@ async function tryMove(from, to, promo) {
   return true;
 }
 
+// ---- stepping back through the game ----
+function updateHistoryBar() {
+  const reviewing = viewPly !== null, n = review.entries.length;
+  historyBar.hidden = !reviewing;
+  document.getElementById('ml-live').hidden = !reviewing;
+  if (!reviewing) return;
+  const e = viewPly > 0 ? review.entries[viewPly - 1] : null;
+  const label = e ? `${Math.floor((viewPly - 1) / 2) + 1}${(viewPly - 1) % 2 === 0 ? '.' : '…'} ${e.san}` : 'Start position';
+  document.getElementById('hb-text').innerHTML = `${label}<small>${viewPly} of ${n}</small>`;
+  document.getElementById('hb-prev').disabled = viewPly === 0;
+  document.getElementById('hb-next').disabled = viewPly >= n;
+}
+function showHistoryBadge() {
+  const e = viewPly > 0 ? review.entries[viewPly - 1] : null;
+  if (view) view.setBadge(e && e.grade ? e.uci.slice(2, 4) : null, e && e.grade ? GRADES[e.grade] : null);
+}
+function goToPly(k) {
+  const n = review.entries.length;
+  if (!n || !state) return;
+  if (k >= n) { backToGame(); return; }
+  k = Math.max(0, k);
+  const from = viewPly === null ? n : viewPly;
+  if (k === from) return;
+  if (Math.abs(k - from) === 1) {                        // one step: the piece slides (forwards) or slides back
+    const step = review.entries[Math.max(k, from) - 1];
+    const a = step.uci.slice(0, 2), b = step.uci.slice(2, 4);
+    historyAnim = k > from ? [a, b] : [b, a];
+  } else historyAnim = null;
+  viewPly = k;
+  selected = null;
+  pendingPromo = null; promoEl.hidden = true;
+  feedback.hide(); clearTimeout(badgeTimer);
+  render();
+  showHistoryBadge();
+  refreshMoveList();
+  updateHistoryBar();
+}
+function backToGame() {
+  if (viewPly === null) return;
+  const from = viewPly;
+  viewPly = null; historyAnim = null;
+  animateNext = from === review.entries.length - 1;      // stepping forward into the live position slides the last piece
+  selected = null;
+  render();
+  if (view) view.setBadge(null);
+  refreshMoveList();
+  updateHistoryBar();
+}
+mlRows.addEventListener('click', (e) => { const b = e.target.closest('[data-ply]'); if (b) goToPly(Number(b.dataset.ply)); });
+mlGraph.addEventListener('click', (e) => goToPly(plyFromGraphClick(mlGraph, e.clientX, review.entries.length)));
+document.getElementById('hb-prev').addEventListener('click', () => goToPly((viewPly ?? review.entries.length) - 1));
+document.getElementById('hb-next').addEventListener('click', () => goToPly((viewPly ?? review.entries.length) + 1));
+document.getElementById('hb-live').addEventListener('click', backToGame);
+document.getElementById('ml-live').addEventListener('click', backToGame);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && viewPly !== null) { backToGame(); return; }
+  if (!e.target.closest || !e.target.closest('#movelist, #historybar') || !review.entries.length) return;
+  const n = review.entries.length, cur = viewPly === null ? n : viewPly;
+  const target = { ArrowLeft: cur - 1, ArrowUp: cur - 1, ArrowRight: cur + 1, ArrowDown: cur + 1, Home: 0, End: n }[e.key];
+  if (target === undefined) return;
+  e.preventDefault();
+  goToPly(target);
+});
+
+// ---- export the game as PGN (to paste into any chess site or app) ----
+function copyText(text) {
+  const box = document.createElement('textarea');       // fallback for pages where the clipboard API is blocked
+  box.value = text; box.style.cssText = 'position:fixed;opacity:0';
+  document.body.appendChild(box); box.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (err) { /* not allowed */ }
+  box.remove();
+  return ok;
+}
+const currentPgn = () => buildPgn({
+  entries: review.entries, humanWhite, result: resultTag({ result: state.result, sideToMove: sideToMove(state.fen) }),
+});
+document.getElementById('ml-pgn').addEventListener('click', async (e) => {
+  const btn = e.currentTarget, label = btn.textContent;
+  let ok = false;
+  try { await navigator.clipboard.writeText(currentPgn()); ok = true; } catch (err) { ok = copyText(currentPgn()); }
+  btn.textContent = ok ? 'Copied!' : 'Copy failed';
+  setTimeout(() => { btn.textContent = label; }, 1800);
+});
+
 function onSquare(name) {
+  if (viewPly !== null) { backToGame(); return; }        // clicking the board while looking back returns to the game
   if (busy || state.result !== 0 || pendingPromo) return;
   const stm = sideToMove(state.fen);
   if ((stm === 'w') !== humanWhite) return;
@@ -394,6 +508,7 @@ async function newGame() {
   busy = true;
   introNext = true; animateNext = false;
   resultEl.hidden = true; clearTimeout(resultTimer);
+  viewPly = null; historyAnim = null; updateHistoryBar();
   review.reset(); refreshMoveList(); feedback.hide();
   clearTimeout(badgeTimer);
   if (view) view.setBadge(null);
@@ -410,4 +525,7 @@ sideEl.addEventListener('change', newGame);
 newGame();
 
 // Handy for automated checks from the browser console.
-window.__chess = { get state() { return state; }, get busy() { return busy; }, get selected() { return selected; }, get humanWhite() { return humanWhite; }, view, call, refresh, review };
+window.__chess = {
+  get state() { return state; }, get busy() { return busy; }, get selected() { return selected; }, get humanWhite() { return humanWhite; },
+  get viewPly() { return viewPly; }, goToPly, backToGame, currentPgn, view, call, refresh, review,
+};

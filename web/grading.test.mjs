@@ -1,5 +1,6 @@
 // Unit tests for grading.js and san.js. Run with:  node web/grading.test.mjs   (no dependencies)
-import { GRADES, winPercent, lossBetween, classify, accuracy, tally, describe } from './grading.js';
+import { GRADES, winPercent, lossBetween, classify, accuracy, tally, describe, evalSeries } from './grading.js';
+import { buildPgn, resultTag } from './pgn.js';
 import { toSan } from './san.js';
 
 let failed = 0, passed = 0;
@@ -112,6 +113,39 @@ ok(toSan({ pieces: { e1: 'K', a1: 'R', e8: 'k' }, uci: 'a1a8', legal: ['a1a8'], 
 ok(toSan({ pieces: { e1: 'K', a1: 'R', e8: 'k' }, uci: 'a1a8', legal: ['a1a8'], check: true, mate: true }) === 'Ra8#', 'mate gets a #');
 ok(toSan({ pieces: { e1: 'K', e8: 'k' }, uci: 'e1e2', legal: ['e1e2'] }) === 'Ke2', 'king moves');
 ok(toSan({ pieces: { e4: 'P', e1: 'K', e8: 'k' }, uci: 'e4e5', legal: ['e4e5'] }) === 'e5', 'quiet pawn push has no file prefix');
+
+// ---------------------------------------------------------------- evaluation series (for the graph)
+{
+  const w = (san, cp) => ({ side: 'w', san, analysis: cp === null ? null : { playedScore: cp }, status: cp === null ? 'done' : 'done' });
+  const b = (san, cp) => ({ side: 'b', san, analysis: cp === null ? null : { playedScore: cp }, status: 'done' });
+  const s = evalSeries([w('e4', null), b('e5', null), w('Nf3', 80), b('Nc6', 60), w('Bb5', null)]);
+  ok(s.length === 6 && s[0].cp === 0 && near(s[0].pct, 50, 1e-9), 'the series has a starting point plus one per move, level at the start');
+  ok(s[1].cp === 0 && s[2].cp === 0, 'book moves (no analysis) keep the evaluation from before');
+  ok(s[3].cp === 80 && s[3].pct > 50, 'a score for White is shown from the White side');
+  ok(s[4].cp === -60 && s[4].pct < 50, 'a score of +60 for BLACK is -60 from the White side');
+  ok(s[5].cp === -60, 'and an unanalysed move carries the last value forward');
+  ok(evalSeries([b('e5', MATE - 2)])[1].pct === 0, 'Black delivering mate is 0% for White');
+  ok(evalSeries([]).length === 1, 'an empty game is just the starting point');
+}
+
+// ---------------------------------------------------------------- PGN export
+{
+  const e = (side, san) => ({ side, san });
+  const date = new Date(2026, 10, 5);
+  const pgn = buildPgn({ entries: [e('w', 'e4'), e('b', 'e5'), e('w', 'Nf3')], humanWhite: true, result: '*', date });
+  ok(/^\[Event "[^"]+"\]/m.test(pgn) && /\[Date "2026\.11\.05"\]/.test(pgn), 'the PGN has an Event header and a Date in the standard format');
+  ok(/\[White "You"\]/.test(pgn) && /\[Black "Chess Engine"\]/.test(pgn), 'the player names follow the colour you played');
+  ok(/\[Result "\*"\]/.test(pgn), 'the result header is there');
+  ok(/1\. e4 e5 2\. Nf3 \*\s*$/.test(pgn), 'the moves are numbered, ending with the result');
+  const black = buildPgn({ entries: [e('w', 'd4')], humanWhite: false, result: '*', date });
+  ok(/\[White "Chess Engine"\]/.test(black) && /\[Black "You"\]/.test(black), 'playing Black swaps the names');
+  const long = buildPgn({ entries: Array.from({ length: 60 }, (_, i) => e(i % 2 ? 'b' : 'w', 'Nf3')), humanWhite: true, result: '1/2-1/2', date });
+  ok(long.split('\n').every((l) => l.length <= 82), 'long games wrap, so no line is too long to paste');
+  ok(buildPgn({ entries: [], humanWhite: true, result: '*', date }).trim().endsWith('*'), 'an empty game is still valid');
+  ok(resultTag({ result: 1, sideToMove: 'b' }) === '1-0' && resultTag({ result: 1, sideToMove: 'w' }) === '0-1', 'checkmate: the side to move has lost');
+  ok(resultTag({ result: 2, sideToMove: 'w' }) === '1/2-1/2' && resultTag({ result: 5, sideToMove: 'b' }) === '1/2-1/2', 'stalemate and other draws are 1/2-1/2');
+  ok(resultTag({ result: 0, sideToMove: 'w' }) === '*', 'a game in progress is *');
+}
 
 console.log(`${failed ? 'FAILED' : 'ALL PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

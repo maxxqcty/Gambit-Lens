@@ -271,3 +271,59 @@ body.is3d .movelist {
 
 /* the serif face defaults to old-style digits (a "1" that looks like "I"); use ordinary ones for numbers */
 .sum-acc, .result h2 { font-variant-numeric: lining-nums; }
+
+/* ---------------------------------------------------------------- the moves panel, version 2: graph, clickable moves, detail, PGN */
+.movelist header { justify-content: space-between; padding-bottom: 4px; }
+.ml-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.ml-acc { display: flex; align-items: baseline; gap: 14px; margin: 0 16px 8px; font-size: 0.78rem; color: var(--ink-2); }
+.ml-acc b { color: var(--ink); font-weight: 800; font-variant-numeric: tabular-nums; }
+.ml-acc small { margin-left: auto; color: var(--ink-3); font-size: 0.66rem; }
+.ml-graph { display: block; width: calc(100% - 24px); height: 62px; margin: 0 12px 8px; border-radius: 10px; background: #0d1016; border: 1px solid var(--stroke); cursor: pointer; }
+.ml-graph.empty { display: none; }
+.ml-graph .area { fill: rgba(236, 233, 226, 0.8); }
+.ml-graph .line { fill: none; stroke: #fff; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.ml-graph .mid { stroke: rgba(120, 130, 150, 0.7); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.ml-graph .now { stroke: var(--gold); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+
+button.mv {
+  appearance: none; background: transparent; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  padding: 0 6px; border-radius: 8px; transition: background 0.12s;
+}
+button.mv:hover { background: rgba(255, 255, 255, 0.09); }
+button.mv[aria-current] { background: rgba(227, 189, 110, 0.2); box-shadow: inset 0 0 0 1px rgba(227, 189, 110, 0.55); }
+button.mv:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+
+.ml-detail {
+  display: flex; gap: 10px; align-items: flex-start; margin: 0 10px 8px; padding: 9px 11px; border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid color-mix(in srgb, var(--c, #8089a0) 50%, transparent);
+}
+.gdot.big { width: 1.9rem; height: 1.9rem; font-size: 0.8rem; margin-top: 1px; }
+.d-title { margin: 0; font-weight: 800; font-size: 0.9rem; }
+.d-title span { margin-left: 4px; color: var(--c); }
+.d-text { margin: 2px 0 0; font-size: 0.78rem; color: var(--ink-2); }
+.d-eval { margin: 3px 0 0; font-size: 0.68rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+.ml-actions { display: flex; gap: 8px; margin-bottom: 9px; }
+.ghost.small, .primary.small { padding: 6px 12px; font-size: 0.78rem; border-radius: 9px; }
+.key { margin: 0 0 8px; }
+.key summary { cursor: pointer; list-style: none; font-size: 0.72rem; font-weight: 700; color: var(--ink-2); }
+.key summary::-webkit-details-marker { display: none; }
+.key summary::before { content: '\25B8  '; color: var(--ink-3); }
+.key[open] summary::before { content: '\25BE  '; }
+.key #ml-legend { margin-top: 8px; }
+.ml-note { margin: 0; font-size: 0.68rem; line-height: 1.4; color: var(--ink-3); }
+.movelist footer p { margin: 0; }
+
+/* the bar that appears while you are stepping through the game */
+.historybar {
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 8px; border-radius: 999px; background: var(--glass-strong);
+  border: 1px solid rgba(227, 189, 110, 0.5); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: fbIn 0.3s var(--ease) both;
+}
+#hb-text { min-width: 9.5rem; text-align: center; font-weight: 800; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+#hb-text small { display: block; font-weight: 600; font-size: 0.66rem; color: var(--ink-3); }
+.historybar .icon.small:disabled { opacity: 0.35; cursor: default; transform: none; }
+body.is3d .historybar { position: absolute; z-index: 3; top: 18px; left: 0; right: 0; margin-inline: auto; width: max-content; pointer-events: auto; }
+@media (max-width: 760px) {
+  body.is3d .historybar { top: auto; bottom: calc(var(--dock-h, 150px) + 18px); }
+}

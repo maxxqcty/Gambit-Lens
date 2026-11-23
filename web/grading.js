@@ -106,3 +106,16 @@ export function describe({ grade, bestSan, forced = false }) {
   }[grade];
   return { title: GRADES[grade].label, detail: text };
 }
+
+// The evaluation after every move, always from White's side of the board (for the graph).
+// Entry 0 is the starting position. Moves with no analysis (book moves, or moves still being reviewed)
+// keep the previous value, so the line stays continuous.
+export function evalSeries(entries) {
+  const series = [{ cp: 0, pct: 50 }];
+  let cp = 0;
+  for (const e of entries) {
+    if (e.analysis) cp = e.side === 'w' ? e.analysis.playedScore : -e.analysis.playedScore;
+    series.push({ cp, pct: winPercent(cp) });
+  }
+  return series;
+}
