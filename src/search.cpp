@@ -167,6 +167,8 @@ struct Searcher {
 
 void searchClearTT() { ttable.clear(); }
 
+void searchSetHashMB(int megabytes) { ttable.resize(static_cast<size_t>(megabytes < 1 ? 1 : megabytes)); }
+
 SearchResult search(Board& board, const SearchLimits& limits) {
     stopSearch = false;
     if (limits.useTT && ttable.empty()) ttable.resize(TT_DEFAULT_MB);
@@ -193,6 +195,8 @@ SearchResult search(Board& board, const SearchLimits& limits) {
         result.best = best;
         result.score = score;
         result.depth = depth;
+        result.nodes = s.nodes;
+        if (limits.onInfo) limits.onInfo(result, s.elapsedMs());
 
         // A forced mate within the searched depth cannot be improved on.
         if (MATE - std::abs(score) <= depth) break;

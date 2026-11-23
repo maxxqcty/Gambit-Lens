@@ -2,12 +2,15 @@
 #pragma once
 #include <atomic>
 #include <cstdint>
+#include <functional>
 
 #include "board.h"
 #include "types.h"
 
 constexpr int MATE = 30000;  // score of "I deliver mate now"; mate in N plies scores MATE - N
 constexpr int INF = 32000;
+
+struct SearchResult;
 
 struct SearchLimits {
     int depth = 64;           // maximum depth in plies
@@ -16,6 +19,9 @@ struct SearchLimits {
     bool useOrdering = true;
     bool useQuiescence = true;
     bool useTT = true;
+    // Called after each completed depth with the result so far and the elapsed milliseconds
+    // (the UCI front end uses it to print "info" lines).
+    std::function<void(const SearchResult&, int64_t)> onInfo;
 };
 
 struct SearchResult {
@@ -30,6 +36,9 @@ struct SearchResult {
 extern std::atomic<bool> stopSearch;
 
 SearchResult search(Board& board, const SearchLimits& limits);
+
+// Resize the transposition table (also empties it). Do not call while a search is running.
+void searchSetHashMB(int megabytes);
 
 // Empty the transposition table (call between unrelated games/searches in tests and benchmarks).
 void searchClearTT();
