@@ -87,7 +87,7 @@ struct Searcher {
     // Alpha-beta: alpha is the best score we are already guaranteed, beta is the best the
     // opponent will allow. If a move scores >= beta the opponent would never let us get here,
     // so the remaining moves can be skipped without changing the answer.
-    int alphaBeta(int depth, int alpha, int beta, int ply) {
+    int alphaBeta(int depth, int alpha, int beta, int ply, TraceNode* node = nullptr) {
         if (depth == 0) {
             if (limits.useQuiescence) return quiesce(alpha, beta);
             nodes++;
@@ -109,9 +109,18 @@ struct Searcher {
             ttMove = entry.move;
             if (entry.depth >= depth) {
                 int s = fromTT(entry.score, ply);
-                if (entry.bound == BOUND_EXACT) return s < alpha ? alpha : (s > beta ? beta : s);
-                if (entry.bound == BOUND_LOWER && s >= beta) return beta;
-                if (entry.bound == BOUND_UPPER && s <= alpha) return alpha;
+                if (entry.bound == BOUND_EXACT) {
+                    if (node) node->cached = true;
+                    return s < alpha ? alpha : (s > beta ? beta : s);
+                }
+                if (entry.bound == BOUND_LOWER && s >= beta) {
+                    if (node) node->cached = true;
+                    return beta;
+                }
+                if (entry.bound == BOUND_UPPER && s <= alpha) {
+                    if (node) node->cached = true;
+                    return alpha;
+                }
             }
         }
 
@@ -124,11 +133,24 @@ struct Searcher {
         const int originalAlpha = alpha;
         Move bestMove;
         for (int i = 0; i < list.count; i++) {
+            TraceNode* child = nullptr;
+            if (node && ply < TRACE_MAX_PLY) {
+                node->children.emplace_back();
+                child = &node->children.back();
+                child->move = list.moves[i];
+            }
+            const uint64_t nodesBefore = nodes;
             b.makeMove(list.moves[i]);
-            int score = -alphaBeta(depth - 1, -beta, -alpha, ply + 1);
+            int score = -alphaBeta(depth - 1, -beta, -alpha, ply + 1, child);
             b.unmakeMove();
             if (stopped) return 0;
+            if (child) {
+                child->score = score;
+                child->nodes = nodes - nodesBefore;
+                child->kind = score >= beta ? TraceNode::CUTOFF : (score > alpha ? TraceNode::EXACT : TraceNode::AT_MOST);
+            }
             if (score >= beta) {
+                if (node) node->skipped = list.count - i - 1;
                 if (limits.useTT) ttable.store(key, list.moves[i], toTT(beta, ply), depth, BOUND_LOWER);
                 return beta;
             }
@@ -145,14 +167,26 @@ struct Searcher {
 
     // Search the root position to a fixed depth. `list` is already ordered; returns false if
     // the search was interrupted (then the partial result must be thrown away).
-    bool searchRoot(MoveList& list, int depth, Move& bestMove, int& bestScore) {
+    bool searchRoot(MoveList& list, int depth, Move& bestMove, int& bestScore, TraceNode* root = nullptr) {
         int alpha = -INF;
         bestMove = list.moves[0];
         for (int i = 0; i < list.count; i++) {
+            TraceNode* child = nullptr;
+            if (root) {
+                root->children.emplace_back();
+                child = &root->children.back();
+                child->move = list.moves[i];
+            }
+            const uint64_t nodesBefore = nodes;
             b.makeMove(list.moves[i]);
-            int score = -alphaBeta(depth - 1, -INF, -alpha, 1);
+            int score = -alphaBeta(depth - 1, -INF, -alpha, 1, child);
             b.unmakeMove();
             if (stopped) return false;
+            if (child) {
+                child->score = score;
+                child->nodes = nodes - nodesBefore;
+                child->kind = score > alpha ? TraceNode::EXACT : TraceNode::AT_MOST;
+            }
             if (score > alpha) {
                 alpha = score;
                 bestMove = list.moves[i];
@@ -191,7 +225,10 @@ SearchResult search(Board& board, const SearchLimits& limits) {
         if (limits.useOrdering) orderMoves(board, list, result.best);
         Move best;
         int score;
-        if (!s.searchRoot(list, depth, best, score)) break;  // interrupted: keep the previous depth
+        TraceNode iterationTrace;  // this depth's tree; kept only if the depth completes
+        if (!s.searchRoot(list, depth, best, score, limits.trace ? &iterationTrace : nullptr))
+            break;  // interrupted: keep the previous depth
+        if (limits.trace) *limits.trace = std::move(iterationTrace);
         result.best = best;
         result.score = score;
         result.depth = depth;

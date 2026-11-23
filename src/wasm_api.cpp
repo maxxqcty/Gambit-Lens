@@ -3,6 +3,7 @@
 #include <emscripten.h>
 
 #include <string>
+#include <vector>
 
 #include "bitboard.h"
 #include "board.h"
@@ -11,8 +12,46 @@
 
 namespace {
 Board game;
-std::string reply;  // storage for strings returned to JavaScript (valid until the next call)
+std::string reply;      // storage for strings returned to JavaScript (valid until the next call)
+std::string traceJson;  // the last search tree, as JSON, for the "how the engine thinks" diagram
 bool initialised = false;
+
+// Writes one tree node as JSON. Scores are always from the point of view of the side that was to
+// move at the root (the engine): positive = good for the engine. Replies (ply 2) are negated for that.
+// Each candidate keeps only its last few replies: the search order puts the improving replies and
+// the final "refutation" (the cutoff) at the end.
+void writeNode(std::string& out, const TraceNode& n, int ply) {
+    const int score = ply == 1 ? n.score : -n.score;
+    out += "{\"m\":\"" + moveToUci(n.move) + "\",\"s\":" + std::to_string(score) +
+           ",\"k\":" + std::to_string(n.kind) + ",\"c\":" + (n.cached ? "1" : "0") +
+           ",\"n\":" + std::to_string(n.nodes);
+    if (ply == 1) {
+        // Which replies to show (at most 3): the reply that decides this move's value (the last
+        // one that improved on the others), the cutoff reply that refuted it (always last, if any),
+        // then the first replies the search looked at.
+        const size_t keep = 3, total = n.children.size();
+        std::vector<bool> shown(total, false);
+        size_t count = 0;
+        for (size_t i = total; i-- > 0 && count < keep;)
+            if (n.children[i].kind == TraceNode::EXACT) { shown[i] = true; count++; break; }
+        if (total && n.children[total - 1].kind == TraceNode::CUTOFF && !shown[total - 1] && count < keep) {
+            shown[total - 1] = true;
+            count++;
+        }
+        for (size_t i = 0; i < total && count < keep; i++)
+            if (!shown[i]) { shown[i] = true; count++; }
+        out += ",\"more\":" + std::to_string(total - count + static_cast<size_t>(n.skipped)) + ",\"ch\":[";
+        bool first = true;
+        for (size_t i = 0; i < total; i++) {
+            if (!shown[i]) continue;
+            if (!first) out += ",";
+            first = false;
+            writeNode(out, n.children[i], 2);
+        }
+        out += "]";
+    }
+    out += "}";
+}
 
 void ensureInit() {
     if (initialised) return;
@@ -53,10 +92,23 @@ EMSCRIPTEN_KEEPALIVE const char* engine_best_move(int movetimeMs, int maxDepth) 
     SearchLimits lim;
     lim.movetimeMs = movetimeMs;
     lim.depth = maxDepth < 1 ? 1 : (maxDepth > 64 ? 64 : maxDepth);
+    TraceNode root;
+    lim.trace = &root;
     SearchResult r = search(game, lim);
     reply = r.best.isNull() ? "" : moveToUci(r.best);
+
+    traceJson = "{\"depth\":" + std::to_string(r.depth) + ",\"score\":" + std::to_string(r.score) +
+                ",\"nodes\":" + std::to_string(r.nodes) + ",\"best\":\"" + reply + "\",\"moves\":[";
+    for (size_t i = 0; i < root.children.size(); i++) {
+        if (i) traceJson += ",";
+        writeNode(traceJson, root.children[i], 1);
+    }
+    traceJson += "]}";
     return reply.c_str();
 }
+
+// The search tree of the last engine_best_move call, as JSON (valid until the next call).
+EMSCRIPTEN_KEEPALIVE const char* engine_trace_json() { return traceJson.c_str(); }
 
 EMSCRIPTEN_KEEPALIVE const char* engine_fen() {
     ensureInit();
