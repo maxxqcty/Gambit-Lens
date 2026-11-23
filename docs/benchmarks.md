@@ -15,3 +15,15 @@ With ordering, depth 4: 44,844 nodes.
 | 4 | (same build) | 7 | total nodes 5576430 in 2428 ms |
 
 TT effect (test `search_tt_reduces_nodes`, depth 6, five positions): 2,752,370 nodes without table, 1,213,733 with.
+
+## Self-play strength (Task 10)
+
+`tools/selfplay.py` plays two configurations of `engine.exe` over UCI (10 openings, colours swapped,
+referee = the engine's own `gameresult` command). The baseline (A) turns off the three search
+improvements through UCI options (`Ordering`, `Quiescence`, `TT` = false); both sides still have
+alpha-beta, iterative deepening and the same evaluation.
+
+    python tools/selfplay.py --games 40 --movetime 100 --a-opts "Ordering=false,Quiescence=false,TT=false"
+
+Result, 40 games at 100 ms/move: **full engine +38 =1 -1 (96.2%), estimated +564 Elo** over the baseline.
+(The Elo number is huge because the sample is small and the gap is large; read it as "clearly stronger".)

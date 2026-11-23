@@ -130,3 +130,26 @@ TEST(terminal_announces_stalemate_and_draws) {
     CHECK(contains(runTerminal("fen 7k/8/5K2/8/8/8/6Q1/8 w - - 0 1\ng2g6\nquit\n"), "Stalemate"));
     CHECK(contains(runTerminal("fen 4k3/8/8/8/8/8/3p4/4K3 w - - 0 1\ne1d2\nquit\n"), "insufficient material"));
 }
+
+TEST(uci_feature_options_switch_search_improvements_off) {
+    // Qxd5?? loses the queen to exd5. Only quiescence search sees that at depth 1.
+    const char* pos = "position fen 4k3/8/4p3/3p4/8/8/8/3QK3 w - - 0 1\n";
+    std::string on = runUci(std::string(pos) + "go depth 1\n");
+    std::string off = runUci(std::string("setoption name Quiescence value false\n") + pos + "go depth 1\n");
+    CHECK(bestmoveOf(on) != "d1d5");
+    CHECK_EQ(bestmoveOf(off), std::string("d1d5"));
+    std::string out = runUci("uci\n");
+    CHECK(contains(out, "option name Ordering type check"));
+    CHECK(contains(out, "option name Quiescence type check"));
+    CHECK(contains(out, "option name TT type check"));
+}
+
+TEST(uci_gameresult_command_reports_the_state_of_the_game) {
+    CHECK(contains(runUci("position startpos\ngameresult\n"), "gameresult ongoing"));
+    CHECK(contains(runUci("position fen R5k1/5ppp/8/8/8/8/8/6K1 b - - 0 1\ngameresult\n"), "gameresult checkmate"));
+    CHECK(contains(runUci("position fen 7k/5Q2/6K1/8/8/8/8/8 b - - 0 1\ngameresult\n"), "gameresult stalemate"));
+    CHECK(contains(runUci("position fen 4k3/8/8/8/8/8/8/4K3 w - - 0 1\ngameresult\n"), "gameresult material"));
+    CHECK(contains(runUci("position fen 4k3/8/8/8/8/8/8/R3K3 w - - 100 80\ngameresult\n"), "gameresult fifty"));
+    CHECK(contains(runUci("position startpos moves g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8\ngameresult\n"),
+                   "gameresult repetition"));
+}

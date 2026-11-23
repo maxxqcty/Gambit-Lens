@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chess Engine</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Chess Engine</h1>
+    <p class="sub">A chess engine written from scratch in C++, running in your browser as WebAssembly.</p>
+
+    <div id="board" role="grid" aria-label="Chess board"></div>
+    <p id="status" role="status">Loading engine…</p>
+
+    <div class="controls">
+      <label>Play as
+        <select id="side">
+          <option value="white">White</option>
+          <option value="black">Black</option>
+        </select>
+      </label>
+      <label>Thinking time
+        <select id="level">
+          <option value="100">0.1 s (easy)</option>
+          <option value="500" selected>0.5 s</option>
+          <option value="2000">2 s</option>
+          <option value="5000">5 s (hard)</option>
+        </select>
+      </label>
+      <button id="new">New game</button>
+    </div>
+
+    <div id="promo" hidden>
+      <span>Promote to:</span>
+      <button data-p="q">Queen</button>
+      <button data-p="r">Rook</button>
+      <button data-p="b">Bishop</button>
+      <button data-p="n">Knight</button>
+    </div>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

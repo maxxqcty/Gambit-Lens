@@ -31,6 +31,20 @@ int64_t timeBudgetMs(int64_t timeLeft, int64_t increment, int movesToGo) {
     return std::max<int64_t>(5, std::min(budget, cap));
 }
 
+// One-word name of a game state; used by the (non-standard) "gameresult" command that the
+// self-play tool uses as referee.
+const char* resultName(GameResult r) {
+    switch (r) {
+        case GameResult::ONGOING: return "ongoing";
+        case GameResult::CHECKMATE: return "checkmate";
+        case GameResult::STALEMATE: return "stalemate";
+        case GameResult::DRAW_REPETITION: return "repetition";
+        case GameResult::DRAW_FIFTY: return "fifty";
+        case GameResult::DRAW_MATERIAL: return "material";
+    }
+    return "ongoing";
+}
+
 class UciEngine {
 public:
     UciEngine(std::istream& in, std::ostream& out) : in_(in), out_(out) {}
@@ -45,6 +59,10 @@ public:
                 say("id name ChessEngine 1.0");
                 say("id author enolpeaxlian120");
                 say("option name Hash type spin default 16 min 1 max 1024");
+                // Switches for the search improvements, so one build can play an older "version" of itself.
+                say("option name Ordering type check default true");
+                say("option name Quiescence type check default true");
+                say("option name TT type check default true");
                 say("uciok");
             } else if (cmd == "isready") {
                 say("readyok");
@@ -60,6 +78,8 @@ public:
             } else if (cmd == "go") {
                 stopAndJoin();
                 go(ss);
+            } else if (cmd == "gameresult") {
+                say(std::string("gameresult ") + resultName(gameResult(board_)));
             } else if (cmd == "stop") {
                 stopAndJoin();
             } else if (cmd == "quit") {
@@ -99,9 +119,16 @@ private:
         ss >> word;  // "name"
         while (ss >> word && word != "value") name += (name.empty() ? "" : " ") + word;
         ss >> value;
+        const bool on = value != "false";
         if (name == "Hash") {
             int mb = std::atoi(value.c_str());
             if (mb >= 1 && mb <= 1024) searchSetHashMB(mb);
+        } else if (name == "Ordering") {
+            useOrdering_ = on;
+        } else if (name == "Quiescence") {
+            useQuiescence_ = on;
+        } else if (name == "TT") {
+            useTT_ = on;
         }
     }
 
@@ -143,6 +170,9 @@ private:
 
     void go(std::istringstream& ss) {
         SearchLimits lim;
+        lim.useOrdering = useOrdering_;
+        lim.useQuiescence = useQuiescence_;
+        lim.useTT = useTT_;
         int64_t wtime = -1, btime = -1, winc = 0, binc = 0, movetime = 0;
         int movestogo = 0;
         bool haveDepth = false, infiniteFlag = false;
@@ -191,6 +221,7 @@ private:
     std::thread worker_;
     std::atomic<bool> searchDone_{true};
     bool infinite_ = false;
+    bool useOrdering_ = true, useQuiescence_ = true, useTT_ = true;
 };
 
 }  // namespace

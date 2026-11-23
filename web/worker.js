@@ -1,0 +1,40 @@
+// Runs the engine off the main thread so the page stays responsive while it thinks.
+importScripts('engine.js');
+
+let api = null;
+const ready = createEngine().then((Module) => {
+  api = {
+    newGame: Module.cwrap('engine_new_game', null, []),
+    setPosition: Module.cwrap('engine_set_position', 'number', ['string']),
+    playMove: Module.cwrap('engine_play_move', 'number', ['string']),
+    bestMove: Module.cwrap('engine_best_move', 'string', ['number']),
+    fen: Module.cwrap('engine_fen', 'string', []),
+    legalMoves: Module.cwrap('engine_legal_moves', 'string', []),
+    result: Module.cwrap('engine_result', 'number', []),
+    inCheck: Module.cwrap('engine_in_check', 'number', []),
+  };
+  api.newGame();
+});
+
+// Every request is {id, cmd, arg}; the reply is {id, value}.
+onmessage = async (e) => {
+  await ready;
+  const { id, cmd, arg } = e.data;
+  let value;
+  switch (cmd) {
+    case 'newGame': api.newGame(); value = api.fen(); break;
+    case 'setPosition': value = api.setPosition(arg); break;
+    case 'play': value = api.playMove(arg); break;
+    case 'think': value = api.bestMove(arg); break;
+    case 'state':
+      value = {
+        fen: api.fen(),
+        legal: api.legalMoves().split(' ').filter(Boolean),
+        result: api.result(),
+        inCheck: api.inCheck() === 1,
+      };
+      break;
+    default: value = null;
+  }
+  postMessage({ id, value });
+};
