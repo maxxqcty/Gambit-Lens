@@ -60,9 +60,14 @@
         <div class="ml-title"><h2>Moves</h2><span id="ml-status"></span></div>
         <button class="icon small" id="ml-close" type="button" aria-label="Close the move list">&times;</button>
       </header>
-      <p class="ml-acc" id="ml-acc" hidden></p>
-      <svg class="ml-graph empty" id="ml-graph" viewBox="0 0 240 64" preserveAspectRatio="none" role="img"
-        aria-label="Evaluation graph. Click it to jump to a move."></svg>
+      <div class="ml-acc" id="ml-acc" hidden></div>
+      <div class="ml-chart" id="ml-chart" hidden>
+        <svg class="ml-graph empty" id="ml-graph" viewBox="0 0 360 120" preserveAspectRatio="none" role="img"
+          aria-label="Evaluation graph. Click it to jump to a move."></svg>
+        <span class="ml-axis top">White better</span><span class="ml-axis bottom">Black better</span>
+        <i class="ml-hover" id="ml-hover" hidden></i>
+        <div class="ml-tip" id="ml-tip" hidden></div>
+      </div>
       <ol id="ml-rows"></ol>
       <div class="ml-detail" id="ml-detail" hidden></div>
       <footer>

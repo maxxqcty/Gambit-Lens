@@ -5,7 +5,7 @@ import { GRADES } from './grading.js';
 import { Review } from './review.js';
 import { buildPgn, resultTag } from './pgn.js';
 import {
-  Feedback, plyFromGraphClick, renderAccuracy, renderDetail, renderEvalGraph, renderLegend, renderMoveList, renderSummary,
+  Feedback, graphTip, plyFromGraphClick, renderAccuracy, renderDetail, renderEvalGraph, renderLegend, renderMoveList, renderSummary,
 } from './reviewui.js';
 
 // Difficulty = how many half-moves the engine may look ahead (depth) and how long it may think (ms).
@@ -431,6 +431,22 @@ function backToGame() {
 }
 mlRows.addEventListener('click', (e) => { const b = e.target.closest('[data-ply]'); if (b) goToPly(Number(b.dataset.ply)); });
 mlGraph.addEventListener('click', (e) => goToPly(plyFromGraphClick(mlGraph, e.clientX, review.entries.length)));
+// hovering the graph: a guide line and a tooltip naming the move, its grade and the evaluation
+const mlHover = document.getElementById('ml-hover'), mlTip = document.getElementById('ml-tip');
+const hideGraphTip = () => { mlHover.hidden = true; mlTip.hidden = true; };
+mlGraph.addEventListener('pointermove', (e) => {
+  const n = review.entries.length;
+  const ply = plyFromGraphClick(mlGraph, e.clientX, n), tip = graphTip(review.entries, ply);
+  if (!tip) { hideGraphTip(); return; }
+  const box = mlGraph.getBoundingClientRect(), px = n ? (ply / n) * box.width : 0;
+  mlHover.style.left = px + 'px'; mlHover.hidden = false;
+  mlTip.innerHTML = `<b>${tip.title}</b>` + (tip.grade ? ` <span style="color:${tip.grade.color}">${tip.grade.label}</span>` : '') + `<small>${tip.detail}</small>`;
+  mlTip.hidden = false;
+  const w = mlTip.offsetWidth;
+  mlTip.style.left = Math.min(Math.max(px - w / 2, 0), box.width - w) + 'px';
+});
+mlGraph.addEventListener('pointerleave', hideGraphTip);
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (!document.getElementById('movelist').hidden) refreshMoveList(); }).observe(mlGraph);
 document.getElementById('hb-prev').addEventListener('click', () => goToPly((viewPly ?? review.entries.length) - 1));
 document.getElementById('hb-next').addEventListener('click', () => goToPly((viewPly ?? review.entries.length) + 1));
 document.getElementById('hb-live').addEventListener('click', backToGame);

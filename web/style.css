@@ -377,3 +377,50 @@ button.mv { padding: 0 9px; border-radius: 10px; }
   #ml-rows li { font-size: 1rem; }
 }
 @media (max-width: 760px) { body.is3d .movelist { width: auto; } }
+
+/* ---------------------------------------------------------------- moves panel v4: accuracy cards, a real graph, calmer rows ---------------- */
+.ml-acc { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 12px; align-items: stretch; }
+.ml-acc[hidden] { display: none; }
+.acc { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 11px 14px 13px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); }
+.acc-who { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
+.acc b { font: 600 2.1rem/1 var(--font-display); font-variant-numeric: lining-nums; color: var(--ink); }
+.acc b small { font: 600 0.95rem var(--font-ui); margin-left: 2px; color: var(--ink-2); }
+.acc-bar { display: block; height: 4px; margin-top: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.acc-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #e3bd6e, #f3d48a); transition: width 0.5s var(--ease); }
+.acc.you .acc-bar i { background: linear-gradient(90deg, #4aa89f, #7fd6cb); }
+.acc-note { display: none; }
+
+.ml-chart { position: relative; margin: 0 0 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.14); overflow: visible; }
+.ml-chart[hidden] { display: none; }
+.ml-graph { height: 128px; margin: 0; border: 0; background: none; border-radius: 14px; touch-action: none; }
+.ml-graph .grid { stroke: rgba(255, 255, 255, 0.08); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ml-graph .area-w { fill: url(#evWhite); }
+.ml-graph .area-b { fill: url(#evBlack); }
+.ml-graph .mid { stroke: rgba(255, 255, 255, 0.35); stroke-width: 1; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; }
+.ml-graph .line { fill: none; stroke: #e3bd6e; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5)); }
+.ml-graph .now { stroke: rgba(255, 255, 255, 0.85); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.ml-graph .nowdot { stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.ml-axis { position: absolute; left: 8px; padding: 2px 7px; border-radius: 6px; font-size: 0.6rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255, 255, 255, 0.78); background: rgba(10, 12, 18, 0.55); pointer-events: none; text-shadow: none; }
+.ml-axis.top { top: 7px; }
+.ml-axis.bottom { bottom: 7px; }
+.ml-hover { position: absolute; top: 6px; bottom: 6px; width: 0; border-left: 1px solid rgba(255, 255, 255, 0.55); pointer-events: none; }
+.ml-hover[hidden] { display: none; }
+.ml-tip {
+  position: absolute; bottom: calc(100% + 8px); white-space: nowrap; padding: 7px 11px; border-radius: 10px; font-size: 0.86rem;
+  background: var(--glass-strong); border: 1px solid var(--stroke); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); pointer-events: none; z-index: 5; text-shadow: none;
+}
+.ml-tip[hidden] { display: none; }
+.ml-tip small { display: block; margin-top: 1px; color: var(--ink-3); font-size: 0.74rem; font-variant-numeric: tabular-nums; }
+
+/* the move list: a clean table, current move in gold */
+#ml-rows li { position: relative; padding: 2px 6px; border-radius: 12px; }
+#ml-rows li:nth-child(odd) { background: rgba(255, 255, 255, 0.045); }
+#ml-rows .num { text-align: right; padding-right: 6px; font-size: 0.82em; }
+button.mv b { font-weight: 700; }
+button.mv.mine b { color: #f3dca8; }
+button.mv[aria-current] { background: rgba(227, 189, 110, 0.24); box-shadow: inset 0 0 0 1px rgba(227, 189, 110, 0.7), 0 2px 10px rgba(0, 0, 0, 0.25); }
+.movelist .gdot { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); }
+.ml-detail { background: rgba(255, 255, 255, 0.07); border-left: 3px solid var(--c, #8089a0); }
+.movelist h2 { letter-spacing: 0.01em; }
+#ml-rows { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.25) transparent; }
+@media (max-width: 999px) { .ml-chart { background: rgba(255, 255, 255, 0.04); } .ml-graph { height: 100px; } }
