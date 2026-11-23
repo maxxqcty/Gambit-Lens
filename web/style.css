@@ -86,15 +86,44 @@ button { cursor: pointer; background: var(--accent); color: #fff; border-color: 
 #promo { margin-top: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 #promo[hidden] { display: none; }
 
-/* ---- the 3D board (falls back to the flat grid above when WebGL is unavailable) ---- */
-#board.is3d {
-  display: block; position: relative; border: none; border-radius: 14px; overflow: hidden;
-  background: radial-gradient(ellipse 80% 70% at 50% 40%, #2a2f3a 0%, #14171d 65%, #0b0d11 100%);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  touch-action: none;
+/* ---- the 3D board fills the whole page; the title, status and controls float over it ----
+   (without WebGL the page keeps the centred flat-board layout above) */
+body.is3d {
+  background: #0b0d11; color: #ece8df; overflow: hidden;
+  height: 100vh; height: 100dvh;
 }
-#board.is3d canvas { display: block; width: 100%; height: 100%; outline: none; cursor: grab; }
-#board.is3d canvas:active { cursor: grabbing; }
-#board.is3d canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
-.hint3d { margin: 8px 0 0; font-size: 0.8rem; color: var(--muted); }
+body.is3d main {
+  position: relative; z-index: 1; max-width: none; padding: 0; height: 100vh; height: 100dvh;
+  display: flex; flex-direction: column; justify-content: space-between;
+  pointer-events: none;                      /* clicks and drags fall through to the board behind */
+}
+body.is3d #board {
+  position: fixed; inset: 0; z-index: 0; display: block; width: 100%; height: 100%;
+  aspect-ratio: auto; border: none; border-radius: 0; overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 58%, rgba(60, 92, 120, 0.28) 0%, transparent 70%),
+    radial-gradient(ellipse 110% 90% at 50% 40%, #232834 0%, #12151b 60%, #07080b 100%);
+  touch-action: none; pointer-events: auto;
+}
+body.is3d #board canvas { display: block; width: 100%; height: 100%; outline: none; cursor: grab; }
+body.is3d #board canvas:active { cursor: grabbing; }
+body.is3d #board canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+
+body.is3d .hud-top { position: relative; z-index: 1; padding: 18px 22px; max-width: 520px; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7); }
+body.is3d .hud-top h1 { margin: 0; font-size: 1.3rem; letter-spacing: 0.01em; }
+body.is3d .sub { margin: 4px 0 0; color: #a3abba; font-size: 0.8rem; }
+
+body.is3d .hud-bottom {
+  position: relative; z-index: 1; pointer-events: auto; align-self: center;
+  width: min(560px, calc(100% - 24px)); margin: 0 0 14px; padding: 12px 16px; border-radius: 16px;
+  background: rgba(12, 14, 19, 0.62); border: 1px solid rgba(255, 255, 255, 0.09);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+}
+body.is3d #status { margin: 0 0 10px; }
+body.is3d .controls label { color: #a3abba; }
+body.is3d select { background: #161a22; color: #ece8df; border-color: #3b4252; }
+body.is3d #promo { margin-top: 10px; }
+body.is3d .hint3d { margin: 10px 0 0; color: #8b93a3; }
+.hint3d { font-size: 0.8rem; color: var(--muted); }
 .hint3d[hidden] { display: none; }

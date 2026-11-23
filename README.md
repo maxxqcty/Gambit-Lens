@@ -11,7 +11,7 @@ transposition table), compiled to WebAssembly and played through a small web pag
 
 then open http://127.0.0.1:8765 (a local server is needed; opening index.html from disk will not work).
 
-The board is 3D: drag to rotate, scroll or pinch to zoom, double-click to reset the view. If a device has no WebGL, the page falls back to a flat board automatically.
+The 3D board fills the whole page, with the title and controls floating over it: drag anywhere to rotate, scroll or pinch to zoom, double-click to reset the view. If a device has no WebGL, the page falls back to a flat board automatically.
 
 ## Rebuild the engine (only after changing the C++)
 

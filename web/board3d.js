@@ -106,6 +106,15 @@ export function createBoard3D(container, handlers = {}) {
     addLabel(String(i + 1), 4.4, 3.5 - i, Math.PI);
   }
 
+  const glowCanvas = document.createElement('canvas'); glowCanvas.width = glowCanvas.height = 256;
+  const gg = glowCanvas.getContext('2d'), grad = gg.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grad.addColorStop(0, 'rgba(110, 150, 190, 0.5)'); grad.addColorStop(0.5, 'rgba(70, 100, 140, 0.16)'); grad.addColorStop(1, 'rgba(40, 60, 90, 0)');
+  gg.fillStyle = grad; gg.fillRect(0, 0, 256, 256);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(26, 26), new THREE.MeshBasicMaterial({
+    map: new THREE.CanvasTexture(glowCanvas), transparent: true, depthWrite: false, toneMapped: false }));
+  glow.rotation.x = -Math.PI / 2; glow.position.y = -0.42; glow.raycast = () => {};
+  scene.add(glow);
+
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.38 }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -0.4; floor.receiveShadow = true;
   floor.raycast = () => {};
@@ -356,9 +365,24 @@ export function createBoard3D(container, handlers = {}) {
   const DEFAULT = { phi: 0.88, radius: 19.5 };
   let whiteSide = true, dirty = true;
 
+  // Overlays (title, controls) cover the top/bottom of the window. `insets` is how many pixels they take,
+  // so the board can be centred in, and fitted to, the space that is left.
+  const insets = { top: 0, bottom: 0 };
+  let fit = 1;                      // how much farther away the camera must sit for the board to fit this window
+  function updateProjection() {
+    const w = container.clientWidth, h = container.clientHeight;
+    if (!w || !h) return;
+    const freeH = Math.max(160, h - insets.top - insets.bottom);
+    fit = Math.max(h / w, 0.8 * h / freeH, 0.8);
+    camera.aspect = w / h;
+    const shift = (insets.top + (h - insets.bottom)) / 2 - h / 2;      // move the picture to the middle of the free area
+    camera.setViewOffset(w, h, 0, -shift, w, h);
+    camera.updateProjectionMatrix();
+    dirty = true;
+  }
   function updateCamera() {
-    const s = Math.sin(cam.phi);
-    camera.position.set(cam.target.x + cam.radius * s * Math.sin(cam.theta), cam.target.y + cam.radius * Math.cos(cam.phi), cam.target.z + cam.radius * s * Math.cos(cam.theta));
+    const s = Math.sin(cam.phi), r = cam.radius * fit;
+    camera.position.set(cam.target.x + r * s * Math.sin(cam.theta), cam.target.y + r * Math.cos(cam.phi), cam.target.z + r * s * Math.cos(cam.theta));
     camera.lookAt(cam.target);
   }
   function orbitTo(theta, phi, radius, dur = 700) {
@@ -437,8 +461,7 @@ export function createBoard3D(container, handlers = {}) {
     const w = container.clientWidth, h = container.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
-    camera.aspect = w / h; camera.updateProjectionMatrix();
-    dirty = true;
+    updateProjection();
   }
   new ResizeObserver(resize).observe(container);
   resize();
@@ -491,6 +514,7 @@ export function createBoard3D(container, handlers = {}) {
       }
       return fallback;
     },
+    setInsets(top, bottom) { insets.top = Math.max(0, top); insets.bottom = Math.max(0, bottom); updateProjection(); },
     camera: cam,
   };
 }

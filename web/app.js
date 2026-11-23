@@ -59,10 +59,22 @@ try {
   console.warn('3D board unavailable, using the flat board:', err);
 }
 if (view) {
+  document.body.classList.add('is3d');          // the board becomes the page background; the controls float over it
   boardEl.classList.add('is3d');
   boardEl.removeAttribute('role');
   boardEl.removeAttribute('aria-label');
   document.getElementById('hint3d').hidden = false;
+
+  // Tell the 3D view how much of the window the overlays cover, so the board stays centred in the free space.
+  const hudTop = document.querySelector('.hud-top'), hudBottom = document.querySelector('.hud-bottom');
+  const syncInsets = () => {
+    const top = window.innerWidth < 760 ? hudTop.getBoundingClientRect().bottom : 0;   // on wide screens the title sits in a corner
+    view.setInsets(top, window.innerHeight - hudBottom.getBoundingClientRect().top);
+  };
+  new ResizeObserver(syncInsets).observe(hudTop);
+  new ResizeObserver(syncInsets).observe(hudBottom);
+  window.addEventListener('resize', syncInsets);
+  syncInsets();
 }
 
 const files = 'abcdefgh';
