@@ -490,8 +490,12 @@ export function createBoard3D(container, handlers = {}) {
   }
 
   const pointers = new Map();
-  let dragged = false, downAt = null, pinch = 0;
+  let dragged = false, downAt = null, pinch = 0, downButton = 0;
+  // No browser menu on the board: a canvas would otherwise offer "Save image as...". Right-click is ours.
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('dragstart', (e) => e.preventDefault());
   canvas.addEventListener('pointerdown', (e) => {
+    downButton = e.button;
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 1) { dragged = false; downAt = { x: e.clientX, y: e.clientY }; cam.vtheta = cam.vphi = 0; }
@@ -516,7 +520,10 @@ export function createBoard3D(container, handlers = {}) {
   const end = (e) => {
     const wasClick = pointers.size === 1 && !dragged && pointers.has(e.pointerId);
     pointers.delete(e.pointerId);
-    if (wasClick && e.type === 'pointerup') { const sq = pick(e.clientX, e.clientY); if (sq && handlers.onSquare) handlers.onSquare(sq); }
+    if (wasClick && e.type === 'pointerup') {
+      if (downButton === 0) { const sq = pick(e.clientX, e.clientY); if (sq && handlers.onSquare) handlers.onSquare(sq); }
+      else if (downButton === 2 && handlers.onCancel) handlers.onCancel();      // right-click: let go of the selected piece
+    }
   };
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
@@ -590,7 +597,7 @@ export function createBoard3D(container, handlers = {}) {
     // What is on the board right now (for automated tests): each piece's square, type and 3D position.
     debug: () => ({
       layer: pieceLayer.children.length, tweens: tweens.length, ripples: ripples.filter((r) => r.visible).length, ripplesStarted,
-      lifted: lifted ? lifted.entry.obj.userData.sq : null, badge: badge ? badge.sq : null,
+      lifted: lifted ? lifted.entry.obj.userData.sq : null, badge: badge ? badge.sq : null, pointersDown: pointers.size,
       pieces: [...pieceMap].map(([sq, e]) => ({ sq, ch: e.ch, x: e.obj.position.x, y: e.obj.position.y, z: e.obj.position.z, scale: e.obj.scale.x,
         lift: e.obj.children[0].position.y, type: e.obj.userData.type })),
     }),

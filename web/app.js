@@ -114,6 +114,7 @@ try {
   view = createBoard3D(boardEl, {
     onSquare: (sq) => onSquare(sq),
     canClick: (sq) => canClick(sq),
+    onCancel: () => { if (selected) { selected = null; render(); } },      // right-click: drop the selected piece
   });
 } catch (err) {
   console.warn('3D board unavailable, using the flat board:', err);

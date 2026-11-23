@@ -327,3 +327,6 @@ body.is3d .historybar { position: absolute; z-index: 3; top: 18px; left: 0; righ
 @media (max-width: 760px) {
   body.is3d .historybar { top: auto; bottom: calc(var(--dock-h, 150px) + 18px); }
 }
+
+/* the board is not an image to save or drag: no long-press "save image" sheet on phones, no image drag, no text selection */
+#board canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
