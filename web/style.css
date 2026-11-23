@@ -34,6 +34,7 @@ h1 { margin: 8px 0 0; font-size: 1.5rem; }
 #board {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
   aspect-ratio: 1;
   width: 100%;
   border: 2px solid var(--dark);
@@ -48,6 +49,8 @@ h1 { margin: 8px 0 0; font-size: 1.5rem; }
   justify-content: center;
   font-size: min(9vw, 3.2rem);
   line-height: 1;
+  min-height: 0;
+  overflow: hidden;
   cursor: pointer;
 }
 .sq.light { background: var(--light); }

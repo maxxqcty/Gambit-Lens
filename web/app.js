@@ -90,7 +90,7 @@ function render() {
       if (p) {
         const span = document.createElement('span');
         span.className = 'piece ' + (p === p.toUpperCase() ? 'w' : 'b');
-        span.textContent = GLYPH[p];
+        span.textContent = GLYPH[p] + '\uFE0E';  // VS15: force text (not emoji) rendering
         el.appendChild(span);
       }
       if (f === 0) el.insertAdjacentHTML('beforeend', `<span class="coord rank">${rank + 1}</span>`);
