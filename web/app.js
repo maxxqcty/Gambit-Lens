@@ -9,6 +9,10 @@ const LEVELS = {
   medium: { depth: 4,  ms: 1000, minMs: 600 },
   hard:   { depth: 64, ms: 2000, minMs: 0 },
 };
+const GLYPH = {
+  K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟',  // solid glyphs for both colours, coloured with CSS
+  k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟',
+};
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const RESULT_TEXT = ['', 'Checkmate', 'Stalemate', 'Draw by repetition', 'Draw by the fifty-move rule', 'Draw by insufficient material'];
 
@@ -17,7 +21,11 @@ let nextId = 1;
 const pending = new Map();
 worker.onmessage = (e) => {
   if (e.data.type === 'trace') {            // a search tree snapshot, posted while the engine is thinking
-    if (thinkingGen === gen) graph.enqueue(JSON.parse(e.data.json));   // ignore a stale game's search
+    if (thinkingGen === gen) {                                          // ignore a stale game's search
+      const snap = JSON.parse(e.data.json);
+      thinkSumEl.textContent = `Engine thinking: ${snap.depth} half-moves ahead, ${snap.nodes.toLocaleString()} positions searched.`;
+      graph.enqueue(snap);
+    }
     return;
   }
   const resolve = pending.get(e.data.id);
@@ -37,8 +45,26 @@ const statusEl = document.getElementById('status');
 const sideEl = document.getElementById('side');
 const levelEl = document.getElementById('level');
 const promoEl = document.getElementById('promo');
-const graph = new SearchGraph(document.getElementById('graph'), document.getElementById('think-sum'),
-  document.getElementById('legend'));
+const thinkSumEl = document.getElementById('think-sum');   // screen-reader-only status line
+let hint = null;         // {candidate, reply}: move the player is hovering in the graph
+const graph = new SearchGraph(document.getElementById('graph'), {
+  onHover: (info) => { hint = info; applyHint(); },
+});
+
+// Highlights, on the board, the move of the bead the mouse is over (no text, just squares).
+function applyHint() {
+  for (const el of boardEl.children) el.classList.remove('hint', 'hint2');
+  if (!hint) return;
+  const mark = (uci, cls) => {
+    if (!uci) return;
+    for (const sq of [uci.slice(0, 2), uci.slice(2, 4)]) {
+      const el = boardEl.querySelector(`[data-sq=${sq}]`);
+      if (el) el.classList.add(cls);
+    }
+  };
+  mark(hint.reply, 'hint2');
+  mark(hint.candidate, 'hint');
+}
 
 let state = null;        // {fen, legal, result, inCheck}
 let humanWhite = true;
@@ -111,6 +137,7 @@ function render() {
       boardEl.appendChild(el);
     }
   }
+  applyHint();
   updateStatus();
 }
 
@@ -147,6 +174,7 @@ async function engineTurn() {
   const move = await call('think', level);
   if (g !== gen) return;                    // a new game started while it was thinking: drop this move
   graph.finish();
+  thinkSumEl.textContent = 'Engine finished thinking.';
   const wait = level.minMs - (performance.now() - started);
   if (wait > 0) await sleep(wait);
   await graph.idle();                       // let the animation finish before the piece moves

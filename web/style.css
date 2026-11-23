@@ -86,34 +86,45 @@ button { cursor: pointer; background: var(--accent); color: #fff; border-color: 
 #promo { margin-top: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 #promo[hidden] { display: none; }
 
-#think { margin: 0; }
-#think summary { cursor: pointer; font-weight: 600; }
-#think-sum { color: var(--muted); font-size: 0.9rem; margin: 8px 0; }
-#graph { width: 100%; height: auto; display: block; }
-#graph[hidden], #legend[hidden] { display: none; }
-#graph text { fill: var(--fg); font-family: system-ui, sans-serif; }
-#graph .edge { fill: none; stroke: var(--muted); stroke-width: 1.3; opacity: 0.6; }
-#graph .edge.chosen { stroke: var(--accent); stroke-width: 3; opacity: 1; }
-#graph .node { stroke: var(--fg); stroke-width: 1.2; }
-#graph .node.bound { stroke-dasharray: 3 2; fill-opacity: 0.55; }
-#graph .node.chosen { stroke: var(--accent); stroke-width: 3.5; }
-#graph .lbl { font-size: 9.5px; text-anchor: middle; font-weight: 600; }
-#graph .sc { font-size: 8.5px; text-anchor: middle; fill: var(--muted); }
-#graph .tag { font-size: 8.5px; text-anchor: middle; fill: #c0392b; font-weight: 600; }
-#graph .more { font-size: 8px; text-anchor: middle; fill: var(--muted); }
-#graph .col { font-size: 8.5px; text-anchor: middle; fill: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-#legend { margin: 8px 0 0; padding-left: 18px; font-size: 0.8rem; color: var(--muted); line-height: 1.45; }
-#graph .start { text-anchor: start; }
 
 /* Board on the left, thinking graph on the right (stacked on narrow screens). */
 .layout { display: grid; grid-template-columns: minmax(300px, 520px) minmax(320px, 1fr); gap: 28px; align-items: start; }
-.right { position: sticky; top: 16px; border: 1px solid var(--dark); border-radius: 8px; padding: 12px 14px; }
+.right { position: sticky; top: 16px; }
 @media (max-width: 900px) {
   .layout { grid-template-columns: 1fr; }
   .right { position: static; }
 }
-#graph .node.hidden { display: none; }
-#graph .node.final { filter: drop-shadow(0 0 4px var(--accent)); }
-#graph .edge.chosen.final { stroke-dasharray: 7 5; animation: flow 0.9s linear infinite; }
-@keyframes flow { to { stroke-dashoffset: -12; } }
-@media (prefers-reduced-motion: reduce) { #graph .edge.chosen.final { animation: none; } }
+
+/* ---- holographic search view ---- */
+.holo {
+  position: relative; overflow: hidden; border-radius: 14px;
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 88%, rgba(30, 220, 200, 0.16), transparent 70%),
+    radial-gradient(ellipse 80% 70% at 50% 45%, #0a0f1a 0%, #030409 70%, #000 100%);
+  border: 1px solid rgba(60, 220, 210, 0.28);
+  box-shadow: 0 0 28px rgba(40, 200, 190, 0.12), inset 0 0 60px rgba(255, 140, 40, 0.05);
+}
+#graph { display: block; width: 100%; height: min(72vh, 600px); min-height: 360px; cursor: grab; touch-action: none; outline: none; }
+#graph.grabbing { cursor: grabbing; }
+#graph:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.scan {                       /* scanlines and a slow bright sweep, like a projected image */
+  position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background:
+    linear-gradient(180deg, transparent 0%, rgba(120, 255, 240, 0.07) 50%, transparent 100%) 0 -100% / 100% 40% no-repeat,
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 3px);
+  animation: sweep 5.5s linear infinite;
+}
+@keyframes sweep { to { background-position: 0 220%, 0 0; } }
+@media (prefers-reduced-motion: reduce) { .scan { animation: none; } }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+#explain { margin-top: 8px; font-size: 0.8rem; color: var(--muted); }
+#explain summary {
+  list-style: none; cursor: pointer; width: 26px; height: 26px; border-radius: 50%;
+  border: 1px solid var(--muted); display: flex; align-items: center; justify-content: center; font-weight: 700;
+}
+#explain summary::-webkit-details-marker { display: none; }
+#explain ul { margin: 8px 0 0; padding-left: 18px; line-height: 1.5; }
+/* a board square highlighted from the graph */
+.sq.hint::before, .sq.hint2::before { content: ""; position: absolute; inset: 0; z-index: 0; }
+.sq.hint::before { background: rgba(40, 230, 210, 0.5); box-shadow: inset 0 0 0 3px rgba(40, 230, 210, 0.95); }
+.sq.hint2::before { background: rgba(255, 170, 40, 0.38); box-shadow: inset 0 0 0 3px rgba(255, 170, 40, 0.9); }

@@ -43,17 +43,22 @@
     </div>
       </section>
       <aside class="right">
-    <details id="think" open>
-      <summary>How the engine thought</summary>
-      <p id="think-sum">The diagram appears when the engine starts thinking.</p>
-      <svg id="graph" viewBox="0 0 560 380" role="img" aria-label="Search tree for the engine's last move" hidden></svg>
-      <ul id="legend" hidden>
-        <li><b>Left to right:</b> the position, the moves the engine considered, then the replies it checked.</li>
-        <li><b>Colour:</b> green = good for the engine, red = bad. <b>Size:</b> how many positions it searched below that move.</li>
-        <li><b>Dashed:</b> the engine only proved the move is no better than its best, then stopped looking at it (<i>alpha-beta pruning</i>).</li>
-        <li><b>&#9986; refuted:</b> the one reply that was enough to rule the move out, so its other replies were never checked.</li>
-      </ul>
-    </details>
+        <div class="holo">
+          <canvas id="graph" tabindex="0" role="img"
+            aria-label="Animated 3D web showing the moves the engine considered. Drag to rotate; arrow keys also rotate."></canvas>
+          <div class="scan" aria-hidden="true"></div>
+        </div>
+        <p id="think-sum" class="sr-only" aria-live="polite"></p>
+        <details id="explain">
+          <summary title="What am I looking at?">?</summary>
+          <ul>
+            <li><b>Each glowing bead</b> is a move the engine considered; the strands show which reply followed which move.</li>
+            <li><b>Colour:</b> teal = good for the engine, amber/red = bad. <b>Size:</b> how many positions it searched below that move.</li>
+            <li><b>Dim, dotted strands:</b> moves it only proved were no better than its best, then dropped (alpha-beta pruning).</li>
+            <li><b>Bright pulses:</b> the line of play it chose. The fine background filaments are decoration.</li>
+            <li><b>Hover</b> a bead to see its move on the board. <b>Drag</b> to rotate, <b>double-click</b> to reset the view.</li>
+          </ul>
+        </details>
       </aside>
     </div>
   </main>
