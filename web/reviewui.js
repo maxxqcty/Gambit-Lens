@@ -74,7 +74,13 @@ function smoothPath(pts) {
 export function renderEvalGraph(svg, entries, activePly = entries.length) {
   const n = entries.length;
   const box = svg.parentElement && svg.parentElement.classList.contains('ml-chart') ? svg.parentElement : null;
-  if (n === 0) { svg.innerHTML = ''; svg.classList.add('empty'); if (box) box.hidden = true; return; }
+  if (n === 0) {   // before the first move: an empty frame with a hint, so the graph is always there to find
+    const W0 = Math.max(120, Math.round(svg.clientWidth || 360)), H0 = Math.max(60, Math.round(svg.clientHeight || 128));
+    svg.setAttribute('viewBox', `0 0 ${W0} ${H0}`);
+    svg.innerHTML = `<line class="mid" x1="0" x2="${W0}" y1="${H0 / 2}" y2="${H0 / 2}"/>`;
+    svg.classList.add('empty'); if (box) { box.hidden = false; box.classList.add('blank'); } return;
+  }
+  if (box) box.classList.remove('blank');
   svg.classList.remove('empty');
   if (box) box.hidden = false;
   const W = Math.max(120, Math.round(svg.clientWidth || 360)), H = Math.max(60, Math.round(svg.clientHeight || 120));
