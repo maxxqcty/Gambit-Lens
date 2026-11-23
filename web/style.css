@@ -330,3 +330,50 @@ body.is3d .historybar { position: absolute; z-index: 3; top: 18px; left: 0; righ
 
 /* the board is not an image to save or drag: no long-press "save image" sheet on phones, no image drag, no text selection */
 #board canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+
+/* ---------------------------------------------------------------- moves panel v3: larger, and no dark box behind it ---------------- */
+/* On wide screens the panel sits beside the board, over the scene, so it needs no backing of its own. */
+.movelist {
+  background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; overflow: visible;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
+}
+body.is3d .movelist {
+  width: clamp(330px, 28vw, 440px); top: 64px; right: 22px; bottom: calc(var(--dock-h, 110px) + 30px); max-height: none;
+}
+.movelist header { padding: 6px 4px 4px; }
+.movelist h2 { font-size: 2.1rem; }
+#ml-status { font-size: 0.82rem; }
+.ml-acc { margin: 0 4px 10px; font-size: 0.95rem; gap: 18px; }
+.ml-acc small { font-size: 0.72rem; }
+.ml-graph { width: 100%; height: 104px; margin: 0 0 12px; background: rgba(255, 255, 255, 0.045); border-color: rgba(255, 255, 255, 0.16); border-radius: 12px; }
+.ml-graph .area { fill: rgba(236, 233, 226, 0.78); }
+#ml-rows { padding: 2px 0 8px; }
+#ml-rows li { grid-template-columns: 2.4rem 1fr 1fr; font-size: 1.06rem; padding: 3px 4px; gap: 6px; border-radius: 10px; }
+.mv { gap: 9px; min-height: 2.15rem; }
+button.mv { padding: 0 9px; border-radius: 10px; }
+.movelist .gdot { width: 1.7rem; height: 1.7rem; font-size: 0.74rem; }
+.movelist .gdot.big { width: 2.3rem; height: 2.3rem; font-size: 0.95rem; }
+.ml-detail { margin: 0 0 10px; padding: 12px 14px; gap: 13px; border-radius: 14px; }
+.d-title { font-size: 1.02rem; }
+.d-text { font-size: 0.9rem; }
+.d-eval { font-size: 0.78rem; }
+.movelist footer { padding: 10px 2px 4px; border-top-color: rgba(255, 255, 255, 0.16); }
+.ml-actions { gap: 10px; margin-bottom: 11px; }
+.movelist .ghost.small, .movelist .primary.small { padding: 9px 16px; font-size: 0.9rem; border-radius: 11px; }
+.key summary { font-size: 0.84rem; }
+#ml-legend { font-size: 0.86rem; gap: 8px 10px; }
+.ml-note { font-size: 0.78rem; }
+.movelist .icon.small { width: 36px; height: 36px; }
+
+/* Narrower screens: the panel opens OVER the board, so it needs a backing again or the text would be unreadable. */
+@media (max-width: 999px) {
+  .movelist {
+    background: var(--glass); border: 1px solid var(--stroke); box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45); text-shadow: none;
+    -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); overflow: hidden; padding: 4px 12px 8px;
+  }
+  body.is3d .movelist { width: min(380px, calc(100% - 32px)); }
+  .ml-graph { height: 80px; }
+  .movelist h2 { font-size: 1.7rem; }
+  #ml-rows li { font-size: 1rem; }
+}
+@media (max-width: 760px) { body.is3d .movelist { width: auto; } }
