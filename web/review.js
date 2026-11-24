@@ -15,7 +15,7 @@ export const positionKey = (fen) => fen.split(' ').slice(0, 3).join(' ');
 export class Review {
   // analyze(fen, uci, ms, depth) -> Promise<{ok, best, bestScore, playedScore, isBest, sacrifice, legalCount, ...}>
   // replay(text) -> Promise<string>: the FEN after every move of every opening line, one per row
-  constructor({ analyze, replay, bookLines = BOOK_LINES, onChange = () => {}, ms = 700, depth = 12 }) {
+  constructor({ analyze, replay, bookLines = BOOK_LINES, onChange = () => {}, ms = 450, depth = 12 }) {
     this.analyze = analyze;
     this.replay = replay;
     this.bookLines = bookLines;

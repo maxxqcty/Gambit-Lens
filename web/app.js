@@ -12,9 +12,9 @@ import {
 // Difficulty = how many half-moves the engine may look ahead (depth) and how long it may think (ms).
 // minMs is a pause so quick replies do not feel instant; it does not change how well the engine plays.
 const LEVELS = {
-  easy:   { depth: 2,  ms: 300,  minMs: 700 },
-  medium: { depth: 4,  ms: 1000, minMs: 600 },
-  hard:   { depth: 64, ms: 2000, minMs: 0 },
+  easy:   { depth: 2,  ms: 200,  minMs: 350 },
+  medium: { depth: 4,  ms: 600,  minMs: 250 },
+  hard:   { depth: 64, ms: 1000, minMs: 0 },
 };
 const GLYPH = {
   K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟',  // solid glyphs for both colours, coloured with CSS
@@ -404,7 +404,7 @@ async function engineTurn() {
   if (wait > 0) await sleep(wait);
   if (g !== gen) return;
   if (view && mode === '3d') await view.idle();              // let your own piece finish landing before the engine answers
-  await Promise.race([review.settled(), sleep(1800)]);       // ...and give your move's grade a moment to appear first
+  await Promise.race([review.settled(), sleep(400)]);        // ...and give your move's grade a brief moment to appear first
   if (g !== gen) return;
   if (move) {
     await call('play', move);
