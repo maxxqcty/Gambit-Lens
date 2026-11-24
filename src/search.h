@@ -1,5 +1,6 @@
 // Search: look ahead through the tree of moves to pick the best one.
 #pragma once
+#include <vector>
 #include <atomic>
 #include <cstdint>
 #include <functional>
@@ -23,6 +24,9 @@ struct SearchLimits {
     // (the UCI front end uses it to print "info" lines).
     std::function<void(const SearchResult&, int64_t)> onInfo;
 };
+
+// The expected line of play from this position, read from the transposition table (empty if unknown).
+std::vector<Move> searchPV(Board b, int maxLen);
 
 struct SearchResult {
     Move best;           // null move if there are no legal moves

@@ -54,6 +54,21 @@ EMSCRIPTEN_KEEPALIVE const char* engine_best_move(int movetimeMs, int maxDepth) 
     SearchLimits lim;
     lim.movetimeMs = movetimeMs;
     lim.depth = maxDepth < 1 ? 1 : (maxDepth > 64 ? 64 : maxDepth);
+    // After every finished depth, tell the page what the engine is thinking: the depth, the score (for the side
+    // to move), the positions searched so far, the time, and the line it expects (UCI moves separated by spaces).
+    // The search runs inside a Web Worker, so this posts straight to the page.
+    lim.onInfo = [](const SearchResult& r, int64_t ms) {
+        std::string line;
+        if (!r.best.isNull()) {
+            // the root position itself is not kept in the table, so start from the best move and follow it from there
+            Board next = game;
+            next.makeMove(r.best);
+            line = moveToUci(r.best);
+            for (const Move& m : searchPV(next, 7)) line += " " + moveToUci(m);
+        }
+        EM_ASM({ postMessage({ info: { depth: $0, score: $1, nodes: $2, ms: $3, pv: UTF8ToString($4) } }); },
+               r.depth, r.score, (double)r.nodes, (double)ms, line.c_str());
+    };
     SearchResult r = search(game, lim);
     reply = r.best.isNull() ? "" : moveToUci(r.best);
     return reply.c_str();

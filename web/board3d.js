@@ -457,16 +457,16 @@ export function createBoard3D(container, handlers = {}) {
 
   // Overlays (title, controls) cover the top/bottom of the window. `insets` is how many pixels they take,
   // so the board can be centred in, and fitted to, the space that is left.
-  const insets = { top: 0, bottom: 0, right: 0 };
+  const insets = { top: 0, bottom: 0, right: 0, left: 0 };
   let fit = 1;                      // how much farther away the camera must sit for the board to fit this window
   function updateProjection() {
     const w = container.clientWidth, h = container.clientHeight;
     if (!w || !h) return;
-    const freeH = Math.max(160, h - insets.top - insets.bottom), freeW = Math.max(240, w - insets.right);
+    const freeH = Math.max(160, h - insets.top - insets.bottom), freeW = Math.max(240, w - insets.right - insets.left);
     fit = Math.max(h / freeW, 0.8 * h / freeH, 0.8);
     camera.aspect = w / h;
     const shiftY = (insets.top + (h - insets.bottom)) / 2 - h / 2;      // move the picture to the middle of the free area
-    const shiftX = -insets.right / 2;
+    const shiftX = (insets.left - insets.right) / 2;
     camera.setViewOffset(w, h, -shiftX, -shiftY, w, h);
     camera.updateProjectionMatrix();
     dirty = true;
@@ -629,7 +629,7 @@ export function createBoard3D(container, handlers = {}) {
       }
       return fallback;
     },
-    setInsets(top, bottom, right = 0) { insets.top = Math.max(0, top); insets.bottom = Math.max(0, bottom); insets.right = Math.max(0, right); updateProjection(); },
+    setInsets(top, bottom, right = 0, left = 0) { insets.top = Math.max(0, top); insets.bottom = Math.max(0, bottom); insets.right = Math.max(0, right); insets.left = Math.max(0, left); updateProjection(); },
     camera: cam,
   };
 }

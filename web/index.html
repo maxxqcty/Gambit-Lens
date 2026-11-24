@@ -57,6 +57,26 @@
       <button class="primary small" id="hb-live" type="button">Back to game</button>
     </div>
 
+    <aside class="sidecol" id="sidecol" aria-label="Evaluation, captured pieces and what each side is thinking" hidden>
+      <div class="evalbar" id="evalbar" role="img" aria-label="Evaluation bar"><i class="eb-fill"></i><span id="eb-text">0.0</span></div>
+      <div class="cards">
+        <section class="pcard" id="card-engine">
+          <header><span class="avatar eng" aria-hidden="true">&#9881;</span><div class="who"><b>Engine</b><small id="ce-level"></small></div><span class="pstate" id="ce-state">Waiting</span></header>
+          <div class="pcaps" id="ce-caps"></div>
+          <p class="plabel">Engine thinking</p>
+          <ol class="think" id="ce-lines"></ol>
+          <p class="pstats" id="ce-stats"></p>
+        </section>
+        <section class="pcard" id="card-you">
+          <header><span class="avatar you" aria-hidden="true">&#9817;</span><div class="who"><b>You</b><small id="cy-side"></small></div><span class="pstate" id="cy-state"></span></header>
+          <div class="pcaps" id="cy-caps"></div>
+          <p class="plabel">Your thinking</p>
+          <div class="ptimes"><span><small>This game</small><b id="cy-total">0:00</b></span><span><small>Last move</small><b id="cy-lastt">–</b></span></div>
+          <div class="preview" id="cy-review"></div>
+        </section>
+      </div>
+    </aside>
+
     <aside class="movelist" id="movelist" aria-label="Moves and grades" hidden>
       <header>
         <div class="ml-title"><h2>Moves</h2><span id="ml-status"></span></div>

@@ -1,6 +1,7 @@
 // Board UI. All chess logic lives in the engine (WebAssembly, in worker.js); this file only
 // draws the position, collects clicks and asks the engine to validate and play moves.
 import { createBoard3D } from './board3d.js';
+import { SidePanel } from './sidepanel.js';
 import { GRADES } from './grading.js';
 import { Review } from './review.js';
 import { buildPgn, resultTag } from './pgn.js';
@@ -23,10 +24,11 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const RESULT_TEXT = ['', 'Checkmate', 'Stalemate', 'Draw by repetition', 'Draw by the fifty-move rule', 'Draw by insufficient material'];
 
 // Talks to a Web Worker that runs its own copy of the engine: send {cmd, arg}, get the answer back.
-function makeRpc(worker) {
+function makeRpc(worker, onInfo = null) {
   let nextId = 1;
   const pending = new Map();
   worker.onmessage = (e) => {
+    if (e.data.info) { if (onInfo) onInfo(e.data.info); return; }     // live search progress while the engine thinks
     const resolve = pending.get(e.data.id);
     pending.delete(e.data.id);
     if (resolve) resolve(e.data.value);
@@ -37,7 +39,7 @@ function makeRpc(worker) {
     worker.postMessage({ id, cmd, arg });
   });
 }
-const call = makeRpc(new Worker('worker.js'));            // plays the game
+const call = makeRpc(new Worker('worker.js'), (info) => side && side.onInfo(info));            // plays the game
 const analysisCall = makeRpc(new Worker('worker.js'));    // a second engine that only reviews moves, so grading never slows the game down
 
 const boardEl = document.getElementById('board');
@@ -69,7 +71,11 @@ const review = new Review({
   replay: (text) => analysisCall('replay', text),
   onChange: (entry) => onGraded(entry),
 });
-review.init().catch(() => {});                            // the opening book loads in the background
+review.init().catch(() => {});
+
+// The left column: evaluation bar, captured pieces, the engine's thinking and yours.
+let side = null;
+const LEVEL_NAMES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };                            // the opening book loads in the background
 
 let badgeTimer = 0;
 const refreshMoveList = () => {
@@ -79,6 +85,7 @@ const refreshMoveList = () => {
   renderEvalGraph(mlGraph, review.entries, ply);
   renderAccuracy(mlAcc, review, humanWhite ? 'w' : 'b');
   renderDetail(mlDetail, viewPly === null ? null : review.entries[viewPly - 1]);
+  if (side) side.update();
   // keep the keyboard focus in the list (on the current move, or on the list itself at the start position)
   if (hadFocus) (mlRows.querySelector('[aria-current]') || mlRows).focus({ preventScroll: true });
 };
@@ -155,17 +162,22 @@ if (view) {
     const bottom = window.innerHeight - dock.getBoundingClientRect().top;
     document.documentElement.style.setProperty('--dock-h', `${Math.round(dock.getBoundingClientRect().height)}px`);
     const right = movelistOpen && window.innerWidth >= 1000 ? movelistEl.getBoundingClientRect().width + 36 : 0;   // narrower screens: it overlays instead
-    view.setInsets(top, bottom, right);
+    const sideEl = document.getElementById('sidecol');
+    const sideShown = window.innerWidth >= 1000;
+    sideEl.hidden = !sideShown;
+    const left = sideShown ? sideEl.getBoundingClientRect().right + 18 : 0;
+    view.setInsets(top, bottom, right, left);
     // the flat board: the biggest square that fits in the space the panels leave free
-    const reserve = Math.max(top, 84), freeW = window.innerWidth - right, freeH = window.innerHeight - bottom - reserve;
+    const reserve = Math.max(top, 84), freeW = window.innerWidth - right - left, freeH = window.innerHeight - bottom - reserve;
     const size = Math.max(200, Math.min(freeW - 32, freeH - 8));
     flatEl.style.setProperty('--b2d', `${Math.round(size)}px`);
-    flatEl.style.setProperty('--b2d-x', `${Math.round(freeW / 2)}px`);
+    flatEl.style.setProperty('--b2d-x', `${Math.round(left + freeW / 2)}px`);
     flatEl.style.setProperty('--b2d-y', `${Math.round(reserve + freeH / 2)}px`);
   };
   new ResizeObserver(syncInsets).observe(brand);
   new ResizeObserver(syncInsets).observe(dock);
   window.addEventListener('resize', syncInsets);
+  new ResizeObserver(syncInsets).observe(document.documentElement);
   setMovelist(movelistOpen, false);
 
   // 2D / 3D switch
@@ -354,6 +366,10 @@ document.getElementById('result-close').addEventListener('click', () => { result
 async function refresh() {
   state = await call('state');
   render();
+  if (side) {
+    if (state.result === 0 && !busy && (sideToMove(state.fen) === 'w') === humanWhite) side.yourTurn();
+    side.update();
+  }
 }
 
 // What the position looked like just before a move (the review needs it, and the state changes after the move).
@@ -376,7 +392,9 @@ async function engineTurn() {
   render();
   const level = LEVELS[levelEl.value];
   const started = performance.now();
+  if (side) side.engineStart(before.fen);
   const move = await call('think', level);
+  if (g === gen && side) side.engineDone(move);
   if (g !== gen) return;                    // a new game started while it was thinking: drop this move
   const wait = level.minMs - (performance.now() - started);
   if (wait > 0) await sleep(wait);
@@ -400,6 +418,7 @@ async function tryMove(from, to, promo) {
   if (!state.legal.includes(uci)) return false;
   const g = gen;
   const before = snapshot();
+  if (side) side.youMoved();
   await call('play', uci);
   if (g !== gen) return false;
   lastMove = [from, to];
@@ -561,7 +580,7 @@ async function newGame() {
   introNext = true; animateNext = false;
   resultEl.hidden = true; clearTimeout(resultTimer);
   viewPly = null; historyAnim = null; updateHistoryBar();
-  review.reset(); refreshMoveList(); feedback.hide();
+  review.reset(); if (side) side.reset(); refreshMoveList(); feedback.hide();
   clearTimeout(badgeTimer);
   if (view) view.setBadge(null);
   if (view) view.setOrientation(humanWhite, !state);      // turn to face your side (instantly on first load)
@@ -574,6 +593,14 @@ async function newGame() {
 
 document.getElementById('new').addEventListener('click', newGame);
 sideEl.addEventListener('change', newGame);
+if (view) {
+  side = new SidePanel(document.getElementById('sidecol'), () => state && ({
+    fen: viewPly === null || !review.entries.length ? state.fen : historyFen(viewPly),
+    humanWhite, live: viewPly === null, viewPly, entries: review.entries,
+    levelName: LEVEL_NAMES[levelEl.value], result: viewPly === null ? state.result : 0,
+  }));
+  document.querySelectorAll('input[name=level]').forEach((r) => r.addEventListener('change', () => side.update()));
+}
 newGame();
 
 // Handy for automated checks from the browser console.

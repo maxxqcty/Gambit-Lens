@@ -167,6 +167,29 @@ struct Searcher {
 
 void searchClearTT() { ttable.clear(); }
 
+// The line the engine expects ("principal variation"): follow the remembered best moves through the
+// transposition table, checking each one is legal, until the table runs out or a position repeats.
+std::vector<Move> searchPV(Board b, int maxLen) {
+    std::vector<Move> pv;
+    std::vector<uint64_t> seen;
+    for (int i = 0; i < maxLen && !ttable.empty(); i++) {
+        TTEntry e;
+        if (!ttable.probe(b.hash(), e) || e.move.isNull()) break;
+        bool repeated = false;
+        for (uint64_t k : seen) repeated |= (k == b.hash());
+        if (repeated) break;
+        seen.push_back(b.hash());
+        MoveList list;
+        generateMoves(b, list);
+        bool legal = false;
+        for (int j = 0; j < list.count; j++) legal |= (list.moves[j] == e.move);
+        if (!legal) break;
+        pv.push_back(e.move);
+        b.makeMove(e.move);
+    }
+    return pv;
+}
+
 void searchSetHashMB(int megabytes) { ttable.resize(static_cast<size_t>(megabytes < 1 ? 1 : megabytes)); }
 
 SearchResult search(Board& board, const SearchLimits& limits) {
