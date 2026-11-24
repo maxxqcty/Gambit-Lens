@@ -429,6 +429,7 @@ export function createBoard3D(container, handlers = {}) {
   const heatColor = (v) => new THREE.Color().setHSL((55 - 55 * v) / 360, 1, 0.56 - 0.08 * v);   // yellow -> orange -> red
   const columnGeo = new THREE.BoxGeometry(0.8, 1, 0.8);
   const columnEdges = new THREE.EdgesGeometry(columnGeo);
+  const xrayLabelGeo = new THREE.PlaneGeometry(0.62, 0.31);
   const labelTextures = new Map();
   function labelTexture(text, color) {
     const key = text + color;
@@ -466,7 +467,7 @@ export function createBoard3D(container, handlers = {}) {
     scene.remove(group);
     group.traverse((o) => {
       if (o.material) { if (o.material.map && !labelTextures.size) o.material.map.dispose(); o.material.dispose(); }
-      if (o.geometry && o.geometry !== columnGeo && o.geometry !== columnEdges) o.geometry.dispose();
+      if (o.geometry && o.geometry !== columnGeo && o.geometry !== columnEdges && o.geometry !== xrayLabelGeo) o.geometry.dispose();
     });
   }
   function fadeXray(group, to, done) {
@@ -499,18 +500,22 @@ export function createBoard3D(container, handlers = {}) {
     moves.forEach((mv, rank) => {
       const color = heatColor(Math.max(0.35, mv.share));
       group.add(arrowMesh(mv.from, mv.to, 0.07 + 0.17 * mv.share, color, 0.55 + 0.35 * mv.share));
-      if (rank < 3) {
-        const v = levels['abcdefgh'.indexOf(mv.to[0]) + 8 * (Number(mv.to[1]) - 1)] || 0;
-        const { x, z } = squareXZ(mv.to);
-        const label = new THREE.Sprite(new THREE.SpriteMaterial({
-          map: labelTexture(`${mv.pct}%`, '#' + color.getHexString()), transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false,
-        }));
-        label.scale.set(0.62, 0.31, 1);
-        label.position.set(x, BOARD_TOP + 0.1 + 1.15 * v * v + 0.32, z);
-        label.userData.opacity = 1; label.renderOrder = 7; label.raycast = () => {};
-        group.add(label);
-      }
     });
+    // one label per target square (moves to the same square share it), so labels never sit on top of each other
+    const byTarget = new Map();
+    moves.forEach((mv) => byTarget.set(mv.to, (byTarget.get(mv.to) || 0) + mv.pct));
+    const most = Math.max(1, ...byTarget.values());
+    for (const [sq, pct] of byTarget) {
+      const { x, z } = squareXZ(sq), color = heatColor(Math.max(0.35, pct / most));
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: labelTexture(`${pct}%`, '#' + color.getHexString()), transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false,
+      }));
+      label.scale.set(0.9, 0.45, 1);         // under a square wide, so neighbours never touch
+      // upright, low, at the front edge of its own square: neighbouring labels are a whole square apart
+      label.position.set(x, BOARD_TOP + 0.26, z + (whiteSide ? 0.25 : -0.25));
+      label.userData.opacity = 1; label.renderOrder = 7; label.raycast = () => {};
+      group.add(label);
+    }
     scene.add(group);
     xray = group;
     if (token === heatToken) fadeXray(group, true);

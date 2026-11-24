@@ -390,11 +390,18 @@ function drawFlatArrows(grid, moves) {
     const sx = a.x + ux * 0.25, sy = a.y + uy * 0.25, ex = b.x - ux * head, ey = b.y - uy * head;
     const hx = -uy * Math.max(w * 1.6, 0.17), hy = ux * Math.max(w * 1.6, 0.17);
     const color = `hsl(${Math.round(55 - 55 * Math.max(0.35, m.share))}, 100%, 52%)`;
-    const label = i < 3 ? `<g class="xl"><rect x="${b.x - 0.36}" y="${b.y - 0.62}" width="0.72" height="0.32" rx="0.16" stroke="${color}"/><text x="${b.x}" y="${b.y - 0.46}">${m.pct}%</text></g>` : '';
+    const label = '';
     return `<g opacity="${(0.55 + 0.4 * m.share).toFixed(2)}"><line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>` +
       `<path d="M${b.x - ux * 0.06},${b.y - uy * 0.06} L${ex + hx},${ey + hy} L${ex - hx},${ey - hy}Z" fill="${color}"/></g>${label}`;
   }).join('');
-  grid.insertAdjacentHTML('beforeend', `<svg class="xray2d" viewBox="0 0 8 8" aria-hidden="true">${parts}</svg>`);
+  // one label per target square, inside that square (so labels can never overlap); moves to the same square share it
+  const byTarget = new Map();
+  moves.forEach((m) => byTarget.set(m.to, (byTarget.get(m.to) || 0) + m.pct));
+  const labels = [...byTarget].map(([sq, pct]) => {
+    const c = cell(sq), color = `hsl(${Math.round(55 - 55 * Math.max(0.35, pct / Math.max(...byTarget.values())))}, 100%, 52%)`;
+    return `<g class="xl"><rect x="${c.x - 0.34}" y="${c.y + 0.12}" width="0.68" height="0.3" rx="0.15" stroke="${color}"/><text x="${c.x}" y="${c.y + 0.275}">${pct}%</text></g>`;
+  }).join('');
+  grid.insertAdjacentHTML('beforeend', `<svg class="xray2d" viewBox="0 0 8 8" aria-hidden="true">${parts}${labels}</svg>`);
 }
 
 function updateStatus() {
