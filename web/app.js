@@ -514,7 +514,6 @@ async function tryMove(from, to, promo) {
   const g = gen;
   const before = snapshot();
   if (side) side.youMoved();
-  lastHeat = null; applyHeat();                 // the engine's old picture goes; nothing is shown while it thinks
   await call('play', uci);
   if (g !== gen) return false;
   lastMove = [from, to];
