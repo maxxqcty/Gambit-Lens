@@ -386,12 +386,12 @@ function drawFlatArrows(grid, moves) {
   };
   const parts = moves.map((m, i) => {
     const a = cell(m.from), b = cell(m.to), len = Math.hypot(b.x - a.x, b.y - a.y);
-    const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len, w = 0.08 + 0.16 * m.share, head = Math.min(0.42, len * 0.45);
+    const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len, w = 0.05 + 0.09 * m.share, head = Math.min(0.32, len * 0.4);
     const sx = a.x + ux * 0.25, sy = a.y + uy * 0.25, ex = b.x - ux * head, ey = b.y - uy * head;
-    const hx = -uy * Math.max(w * 1.6, 0.17), hy = ux * Math.max(w * 1.6, 0.17);
+    const hx = -uy * Math.max(w * 1.5, 0.12), hy = ux * Math.max(w * 1.5, 0.12);
     const color = `hsl(${Math.round(55 - 55 * Math.max(0.35, m.share))}, 100%, 52%)`;
     const label = '';
-    return `<g opacity="${(0.55 + 0.4 * m.share).toFixed(2)}"><line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>` +
+    return `<g opacity="${(0.3 + 0.35 * m.share).toFixed(2)}"><line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>` +
       `<path d="M${b.x - ux * 0.06},${b.y - uy * 0.06} L${ex + hx},${ey + hy} L${ex - hx},${ey - hy}Z" fill="${color}"/></g>${label}`;
   }).join('');
   // one label per target square, inside that square (so labels can never overlap); moves to the same square share it
@@ -399,7 +399,7 @@ function drawFlatArrows(grid, moves) {
   moves.forEach((m) => byTarget.set(m.to, (byTarget.get(m.to) || 0) + m.pct));
   const labels = [...byTarget].map(([sq, pct]) => {
     const c = cell(sq), color = `hsl(${Math.round(55 - 55 * Math.max(0.35, pct / Math.max(...byTarget.values())))}, 100%, 52%)`;
-    return `<g class="xl"><rect x="${c.x - 0.34}" y="${c.y + 0.12}" width="0.68" height="0.3" rx="0.15" stroke="${color}"/><text x="${c.x}" y="${c.y + 0.275}">${pct}%</text></g>`;
+    return `<g class="xl"><rect x="${c.x - 0.27}" y="${c.y + 0.18}" width="0.54" height="0.24" rx="0.12"/><text x="${c.x}" y="${c.y + 0.305}">${pct}%</text></g>`;
   }).join('');
   grid.insertAdjacentHTML('beforeend', `<svg class="xray2d" viewBox="0 0 8 8" aria-hidden="true">${parts}${labels}</svg>`);
 }
@@ -691,7 +691,7 @@ var heatOn = false;   // var: read by render(), which can run before this line
 try { heatOn = localStorage.getItem('chess-xray') === '1'; } catch (e) { /* off */ }
 var lastHeat = null;          // {levels: 64 numbers 0..1, counts, top: ['e4', ...]} from the engine's latest think
 var heatShownKey = '';
-const heatCss = (v) => (v < 0.12 ? 'transparent' : `hsla(${Math.round(55 - 55 * v)}, 100%, ${Math.round(58 - 8 * v)}%, ${(0.25 + 0.6 * v).toFixed(2)})`);
+const heatCss = (v) => (v < 0.12 ? 'transparent' : `hsla(${Math.round(55 - 55 * v)}, 100%, ${Math.round(58 - 8 * v)}%, ${(0.12 + 0.38 * v).toFixed(2)})`);
 function heatFrom(data, fen) {
   const counts = data.squares;
   const max = Math.max(...counts);

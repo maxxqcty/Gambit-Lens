@@ -436,9 +436,9 @@ export function createBoard3D(container, handlers = {}) {
     if (labelTextures.has(key)) return labelTextures.get(key);
     const c = document.createElement('canvas'); c.width = 256; c.height = 128;
     const g = c.getContext('2d');
-    g.fillStyle = 'rgba(12,14,20,0.86)'; g.strokeStyle = color; g.lineWidth = 6;
-    g.beginPath(); g.roundRect(8, 16, 240, 96, 48); g.fill(); g.stroke();
-    g.fillStyle = '#fff'; g.font = '800 62px system-ui, "Segoe UI", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(12,14,20,0.66)';
+    g.beginPath(); g.roundRect(8, 16, 240, 96, 48); g.fill();
+    g.fillStyle = '#f5ecd8'; g.font = '800 62px system-ui, "Segoe UI", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(text, 128, 66);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     labelTextures.set(key, t);
@@ -488,7 +488,7 @@ export function createBoard3D(container, handlers = {}) {
       const sq = FILES[i % 8] + (Math.floor(i / 8) + 1), { x, z } = squareXZ(sq), color = heatColor(v);
       const h = 0.1 + 1.15 * v * v;
       const tile = new THREE.Mesh(squareGeoFlat, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
-      tile.rotation.x = -Math.PI / 2; tile.position.set(x, BOARD_TOP + 0.003, z); tile.userData.opacity = 0.3 + 0.45 * v; tile.renderOrder = 1;
+      tile.rotation.x = -Math.PI / 2; tile.position.set(x, BOARD_TOP + 0.003, z); tile.userData.opacity = 0.15 + 0.3 * v; tile.renderOrder = 1;
       const col = new THREE.Mesh(columnGeo, new THREE.MeshBasicMaterial({
         color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
       }));
@@ -499,7 +499,7 @@ export function createBoard3D(container, handlers = {}) {
     }
     moves.forEach((mv, rank) => {
       const color = heatColor(Math.max(0.35, mv.share));
-      group.add(arrowMesh(mv.from, mv.to, 0.07 + 0.17 * mv.share, color, 0.55 + 0.35 * mv.share));
+      group.add(arrowMesh(mv.from, mv.to, 0.05 + 0.09 * mv.share, color, 0.3 + 0.3 * mv.share));
     });
     // one label per target square (moves to the same square share it), so labels never sit on top of each other
     const byTarget = new Map();
@@ -510,10 +510,10 @@ export function createBoard3D(container, handlers = {}) {
       const label = new THREE.Sprite(new THREE.SpriteMaterial({
         map: labelTexture(`${pct}%`, '#' + color.getHexString()), transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false,
       }));
-      label.scale.set(0.9, 0.45, 1);         // under a square wide, so neighbours never touch
+      label.scale.set(0.66, 0.33, 1);         // under a square wide, so neighbours never touch
       // upright, low, at the front edge of its own square: neighbouring labels are a whole square apart
       label.position.set(x, BOARD_TOP + 0.26, z + (whiteSide ? 0.25 : -0.25));
-      label.userData.opacity = 1; label.renderOrder = 7; label.raycast = () => {};
+      label.userData.opacity = 0.8; label.renderOrder = 7; label.raycast = () => {};
       group.add(label);
     }
     scene.add(group);
