@@ -6,6 +6,7 @@
 import { GRADES, evalSeries, winPercent } from './grading.js';
 import { toSan } from './san.js';
 import { fmtCp } from './reviewui.js';
+import { pieceSvg } from './pieces2d.js';
 
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 const START = { p: 8, n: 2, b: 2, r: 2, q: 1 };
@@ -160,7 +161,7 @@ export class SidePanel {
 
     // ---- captured pieces and material
     const cap = captured(c.fen);
-    const capHtml = (list, color, lead) => `<span class="caps ${color}">${list.map((t) => `<i class="cap-${t}">${ICON[t]}</i>`).join('')}</span>` +
+    const capHtml = (list, color, lead) => `<span class="caps ${color}">${list.map((t) => `<i class="cap-${t}">${pieceSvg(color === 'w' ? t.toUpperCase() : t)}</i>`).join('')}</span>` +
       (lead > 0 ? `<b class="lead">+${lead}</b>` : '');
     const youTook = c.humanWhite ? cap.byWhite : cap.byBlack, engTook = c.humanWhite ? cap.byBlack : cap.byWhite;
     const youLead = c.humanWhite ? cap.diff : -cap.diff;

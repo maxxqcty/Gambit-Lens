@@ -2,6 +2,8 @@
 // draws the position, collects clicks and asks the engine to validate and play moves.
 import { createBoard3D } from './board3d.js';
 import { SidePanel } from './sidepanel.js';
+import { installPieceSprite, pieceSvg } from './pieces2d.js';
+installPieceSprite();
 import { GRADES } from './grading.js';
 import { Review } from './review.js';
 import { buildPgn, resultTag } from './pgn.js';
@@ -304,7 +306,7 @@ function render() {
       if (p) {
         const span = document.createElement('span');
         span.className = 'piece ' + (p === p.toUpperCase() ? 'w' : 'b');
-        span.textContent = GLYPH[p] + '\uFE0E';  // VS15: force text (not emoji) rendering
+        span.innerHTML = pieceSvg(p);
         el.appendChild(span);
       }
       if (badge2d && badge2d.sq === name) {
@@ -359,7 +361,7 @@ function slideFlat(grid, [from, to], before, elapsed = 0) {
     const dest = grid.querySelector(`[data-sq="${to}"]`);
     const ghost = document.createElement('span');
     ghost.className = 'piece ghost ' + (victim === victim.toUpperCase() ? 'w' : 'b');
-    ghost.textContent = GLYPH[victim] + '︎';
+    ghost.innerHTML = pieceSvg(victim);
     dest.prepend(ghost);
     const fade = ghost.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.6)' }], { duration: 320, delay: 140 - elapsed, fill: 'forwards' });
     fade.onfinish = () => ghost.remove();

@@ -567,3 +567,19 @@ body.is2d #board2d .sq.selected .piece { transform: translateY(-4%) scale(1.08);
 body.is2d #board2d .coord { font: 800 clamp(0.55rem, calc(var(--b2d, 480px) / 8 * 0.17), 0.82rem) var(--font-ui); opacity: 0.9; }
 body.is2d #board2d .sq.light .coord { color: #a6764b; }
 body.is2d #board2d .sq.dark .coord { color: #f3e2bf; }
+
+/* ---------------------------------------------------------------- vector pieces (2D board, captured pieces) */
+.pc { display: block; width: 100%; height: 100%; overflow: visible; stroke-linejoin: round; stroke-linecap: round; }
+.pc-w { fill: #fbf6ea; stroke: #2b2118; stroke-width: 1.5; }
+.pc-b { fill: #2b2622; stroke: #0b0908; stroke-width: 1.5; }
+.pc .ln { fill: none; stroke-width: 1.2; }
+.pc-w .ln { stroke: #8a7a62; }
+.pc-b .ln { stroke: #6d655c; }
+.pc-w .eye { fill: #2b2118; stroke: none; }
+.pc-b .eye { fill: #d8cfc2; stroke: none; }
+.sq .piece { display: block; width: 88%; height: 88%; }
+body.is2d #board2d .piece { -webkit-text-stroke: 0; filter: drop-shadow(0 calc(var(--b2d, 480px) / 8 * 0.045) calc(var(--b2d, 480px) / 8 * 0.035) rgba(0, 0, 0, 0.42)); }
+body.is2d #board2d .piece .pc-b { filter: drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.35)); }
+.piece.ghost { width: 88%; height: 88%; }
+.caps i { display: inline-block; width: 1.25rem; height: 1.25rem; margin-right: -0.32rem; }
+.caps .pc { stroke-width: 2; }
