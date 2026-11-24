@@ -486,7 +486,7 @@ async function engineTurn() {
   if (side) side.engineStart(before.fen);
   const move = await call('think', level);
   const heatCounts = await call('heat');           // where that search looked (same worker, so it is this search)
-  if (g === gen) lastHeat = heatFrom(heatCounts, before.fen);
+  const pendingHeat = heatFrom(heatCounts, before.fen);   // held back until the move is on the board, or it would give the move away
   if (g === gen && side) side.engineDone(move);
   if (g !== gen) return;                    // a new game started while it was thinking: drop this move
   const wait = level.minMs - (performance.now() - started);
@@ -497,6 +497,7 @@ async function engineTurn() {
   if (g !== gen) return;
   if (move) {
     await call('play', move);
+    if (g === gen) lastHeat = pendingHeat;
     lastMove = [move.slice(0, 2), move.slice(2, 4)];
     animateNext = true;
   }
@@ -513,6 +514,7 @@ async function tryMove(from, to, promo) {
   const g = gen;
   const before = snapshot();
   if (side) side.youMoved();
+  lastHeat = null; applyHeat();                 // the engine's old picture goes; nothing is shown while it thinks
   await call('play', uci);
   if (g !== gen) return false;
   lastMove = [from, to];
