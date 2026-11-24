@@ -1,5 +1,6 @@
 // Search: look ahead through the tree of moves to pick the best one.
 #pragma once
+#include <utility>
 #include <vector>
 #include <atomic>
 #include <cstdint>
@@ -30,6 +31,8 @@ std::vector<Move> searchPV(Board b, int maxLen);
 
 // X-ray heatmap of the last search: positions searched behind the engine's candidate moves to each square (a1..h8).
 const uint32_t* searchHeat();
+// Positions searched behind each candidate move of the last search (all depths added up).
+const std::vector<std::pair<Move, uint64_t>>& searchRootEffort();
 
 struct SearchResult {
     Move best;           // null move if there are no legal moves

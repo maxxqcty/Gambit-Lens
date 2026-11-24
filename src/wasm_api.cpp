@@ -128,6 +128,14 @@ EMSCRIPTEN_KEEPALIVE const char* engine_heat() {
     return reply.c_str();
 }
 
+// The last search's effort per candidate move: "e2e4 1234,d2d4 980,..." (UCI move, positions searched).
+EMSCRIPTEN_KEEPALIVE const char* engine_root_effort() {
+    reply.clear();
+    for (const auto& e : searchRootEffort())
+        reply += (reply.empty() ? "" : ",") + moveToUci(e.first) + " " + std::to_string(e.second);
+    return reply.c_str();
+}
+
 EMSCRIPTEN_KEEPALIVE const char* engine_fen() {
     ensureInit();
     reply = game.toFen();

@@ -1,7 +1,7 @@
 // Board UI. All chess logic lives in the engine (WebAssembly, in worker.js); this file only
 // draws the position, collects clicks and asks the engine to validate and play moves.
 import { createBoard3D } from './board3d.js';
-import { SidePanel } from './sidepanel.js';
+import { SidePanel, lineToSan } from './sidepanel.js';
 import { installPieceSprite, pieceSvg } from './pieces2d.js';
 installPieceSprite();
 import { GRADES } from './grading.js';
@@ -320,6 +320,7 @@ function render() {
       grid.appendChild(el);
     }
   }
+  if (heatVisible() && lastHeat.moves.length) drawFlatArrows(grid, lastHeat.moves);
   if (slide) {
     activeSlide = { fen, move: slide, before: prevFlatPieces, start: performance.now() };
     slideFlat(grid, slide, prevFlatPieces, 0);
@@ -375,6 +376,25 @@ function slideFlat(grid, [from, to], before, elapsed = 0) {
     const fromRook = (kingside ? 'h' : 'a') + rank, toRook = (kingside ? 'f' : 'd') + rank;
     if (from[0] === 'e') move(fromRook, toRook, 300); else move(toRook, fromRook, 300);   // stepping back undoes castling
   }
+}
+
+// X-ray arrows on the flat board: one per top candidate, as thick as the search effort behind it
+function drawFlatArrows(grid, moves) {
+  const cell = (sq) => {
+    const file = 'abcdefgh'.indexOf(sq[0]), rank = Number(sq[1]) - 1;
+    return { x: (humanWhite ? file : 7 - file) + 0.5, y: (humanWhite ? 7 - rank : rank) + 0.5 };
+  };
+  const parts = moves.map((m, i) => {
+    const a = cell(m.from), b = cell(m.to), len = Math.hypot(b.x - a.x, b.y - a.y);
+    const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len, w = 0.08 + 0.16 * m.share, head = Math.min(0.42, len * 0.45);
+    const sx = a.x + ux * 0.25, sy = a.y + uy * 0.25, ex = b.x - ux * head, ey = b.y - uy * head;
+    const hx = -uy * Math.max(w * 1.6, 0.17), hy = ux * Math.max(w * 1.6, 0.17);
+    const color = `hsl(${Math.round(55 - 55 * Math.max(0.35, m.share))}, 100%, 52%)`;
+    const label = i < 3 ? `<g class="xl"><rect x="${b.x - 0.36}" y="${b.y - 0.62}" width="0.72" height="0.32" rx="0.16" stroke="${color}"/><text x="${b.x}" y="${b.y - 0.46}">${m.pct}%</text></g>` : '';
+    return `<g opacity="${(0.55 + 0.4 * m.share).toFixed(2)}"><line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>` +
+      `<path d="M${b.x - ux * 0.06},${b.y - uy * 0.06} L${ex + hx},${ey + hy} L${ex - hx},${ey - hy}Z" fill="${color}"/></g>${label}`;
+  }).join('');
+  grid.insertAdjacentHTML('beforeend', `<svg class="xray2d" viewBox="0 0 8 8" aria-hidden="true">${parts}</svg>`);
 }
 
 function updateStatus() {
@@ -457,7 +477,7 @@ async function engineTurn() {
   if (side) side.engineStart(before.fen);
   const move = await call('think', level);
   const heatCounts = await call('heat');           // where that search looked (same worker, so it is this search)
-  if (g === gen) lastHeat = heatFrom(heatCounts);
+  if (g === gen) lastHeat = heatFrom(heatCounts, before.fen);
   if (g === gen && side) side.engineDone(move);
   if (g !== gen) return;                    // a new game started while it was thinking: drop this move
   const wait = level.minMs - (performance.now() - started);
@@ -665,27 +685,34 @@ try { heatOn = localStorage.getItem('chess-xray') === '1'; } catch (e) { /* off 
 var lastHeat = null;          // {levels: 64 numbers 0..1, counts, top: ['e4', ...]} from the engine's latest think
 var heatShownKey = '';
 const heatCss = (v) => (v < 0.12 ? 'transparent' : `hsla(${Math.round(55 - 55 * v)}, 100%, ${Math.round(58 - 8 * v)}%, ${(0.25 + 0.6 * v).toFixed(2)})`);
-function heatFrom(counts) {
+function heatFrom(data, fen) {
+  const counts = data.squares;
   const max = Math.max(...counts);
   if (!max) return null;
   const levels = counts.map((c) => Math.sqrt(c / max));                  // square root: the main candidates stand out, minor ones still show
-  const total = counts.reduce((a, b) => a + b, 0);
-  const top = counts.map((c, i) => ({ c, sq: 'abcdefgh'[i % 8] + (Math.floor(i / 8) + 1) }))
-    .sort((a, b) => b.c - a.c).slice(0, 3).map((t) => `${t.sq} ${Math.round((100 * t.c) / total)}%`);
-  return { levels, counts, top };
+  const total = data.moves.reduce((a, m) => a + m.n, 0) || 1;
+  const best = Math.max(...data.moves.map((m) => m.n), 1);
+  // the engine's top candidate moves by search effort, with their names in chess notation
+  const moves = data.moves.slice().sort((a, b) => b.n - a.n).slice(0, 4)
+    .filter((m, i) => i === 0 || m.n / best >= 0.08)
+    .map((m) => ({ from: m.uci.slice(0, 2), to: m.uci.slice(2, 4), share: m.n / best, pct: Math.round((100 * m.n) / total), san: lineToSan(fen, m.uci)[0] }));
+  return { levels, counts, moves, key: data.moves.map((m) => m.uci + m.n).join() };
 }
 const heatVisible = () => heatOn && !!lastHeat && viewPly === null;
 function applyHeat() {
   const show = heatVisible();
-  const key = show ? lastHeat.top.join() + lastHeat.counts.length + JSON.stringify(lastHeat.counts.slice(0, 8)) : '';
+  const key = show ? lastHeat.key : '';
   if (key !== heatShownKey) {
     heatShownKey = key;
-    if (view) view.setHeat(show ? lastHeat.levels : null);
+    if (view) view.setHeat(show ? lastHeat.levels : null, show ? lastHeat.moves : []);
     if (mode === '2d' && state) render();
   }
   const focus = document.getElementById('ce-focus');
   focus.hidden = !(heatOn && lastHeat);
-  if (lastHeat) focus.innerHTML = `<b>X-ray</b> most searched: ${lastHeat.top.join(' · ')}`;
+  if (lastHeat) {
+    focus.innerHTML = '<b>X-ray</b> where its search went' + lastHeat.moves.slice(0, 3).map((m) =>
+      `<span class="xr"><em>${m.san}</em><i style="width:${Math.max(6, Math.round(m.share * 100))}%"></i><small>${m.pct}%</small></span>`).join('');
+  }
   const btn = document.getElementById('xray-toggle');
   btn.setAttribute('aria-pressed', String(heatOn));
   btn.classList.toggle('on', heatOn);

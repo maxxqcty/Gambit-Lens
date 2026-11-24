@@ -417,33 +417,103 @@ export function createBoard3D(container, handlers = {}) {
     dirty = true;
   }
 
-  // ---------------------------------------------------------------- X-ray heatmap: where the engine looked
-  // `levels` is 64 numbers from 0 to 1 (a1..h8), or null to switch it off. Squares with little attention
-  // squares are left clear; the rest glow from yellow (some attention) to red (where most of the search went).
-  const heatMeshes = [];
+  // ---------------------------------------------------------------- X-ray: where the engine's search went
+  // setHeat(levels, moves): `levels` is 64 numbers 0..1 (a1..h8) = how much of the search went behind the engine's
+  // moves to that square; `moves` is its top candidates [{from, to, share 0..1, pct}]. Drawn as:
+  //   - a glowing column on each square, as tall as the effort spent there (yellow -> red),
+  //   - an arrow from the piece to the square for each top candidate, as thick as its effort,
+  //   - a percentage label over the top candidates' columns.
+  // setHeat(null) fades it all out.
+  let xray = null;              // THREE.Group holding the current picture
   let heatToken = 0;
-  const heatColor = (v) => new THREE.Color().setHSL((55 - 55 * v) / 360, 1, 0.58 - 0.08 * v);   // yellow -> orange -> red
-  function setHeat(levels) {
-    const token = ++heatToken;
-    if (!levels) {
-      const from = heatMeshes.map((m) => m.material.opacity);
-      tween(260, (k) => { heatMeshes.forEach((m, i) => { m.material.opacity = from[i] * (1 - k); }); }, () => {
-        if (token === heatToken) heatMeshes.forEach((m) => { m.visible = false; });
-      });
-      dirty = true;
-      return;
-    }
-    for (let i = 0; i < 64; i++) {
-      const sq = FILES[i % 8] + (Math.floor(i / 8) + 1);
-      const m = heatMeshes[i] || (heatMeshes[i] = flat(squareGeoFlat, 0xffffff, 0));
-      m.renderOrder = 1;
-      put(m, sq, BOARD_TOP + 0.002);
-      m.material.color.copy(heatColor(levels[i]));
-      m.userData.target = levels[i] < 0.12 ? 0 : 0.25 + 0.6 * levels[i];
-    }
-    const from = heatMeshes.map((m) => (m.visible ? m.material.opacity : 0));
-    tween(420, (k) => { heatMeshes.forEach((m, i) => { m.material.opacity = from[i] + (m.userData.target - from[i]) * k; }); });
+  const heatColor = (v) => new THREE.Color().setHSL((55 - 55 * v) / 360, 1, 0.56 - 0.08 * v);   // yellow -> orange -> red
+  const columnGeo = new THREE.BoxGeometry(0.8, 1, 0.8);
+  const columnEdges = new THREE.EdgesGeometry(columnGeo);
+  const labelTextures = new Map();
+  function labelTexture(text, color) {
+    const key = text + color;
+    if (labelTextures.has(key)) return labelTextures.get(key);
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = 'rgba(12,14,20,0.86)'; g.strokeStyle = color; g.lineWidth = 6;
+    g.beginPath(); g.roundRect(8, 16, 240, 96, 48); g.fill(); g.stroke();
+    g.fillStyle = '#fff'; g.font = '800 62px system-ui, "Segoe UI", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, 128, 66);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    labelTextures.set(key, t);
+    return t;
+  }
+  function arrowMesh(from, to, width, color, opacity) {
+    const a = squareXZ(from), b = squareXZ(to);
+    const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz);
+    const head = Math.min(0.42, len * 0.4), hw = Math.max(width * 2.4, 0.3), start = 0.22;
+    const shape = new THREE.Shape();
+    shape.moveTo(start, -width / 2); shape.lineTo(len - head, -width / 2); shape.lineTo(len - head, -hw / 2);
+    shape.lineTo(len - 0.08, 0); shape.lineTo(len - head, hw / 2); shape.lineTo(len - head, width / 2);
+    shape.lineTo(start, width / 2); shape.closePath();
+    const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
+    }));
+    mesh.rotation.x = -Math.PI / 2;
+    const holder = new THREE.Group();
+    holder.position.set(a.x, BOARD_TOP + 0.05, a.z);
+    holder.rotation.y = Math.atan2(-dz, dx);
+    holder.add(mesh);
+    mesh.userData.opacity = opacity; mesh.renderOrder = 6; mesh.raycast = () => {};
+    return holder;
+  }
+  function disposeXray(group) {
+    scene.remove(group);
+    group.traverse((o) => {
+      if (o.material) { if (o.material.map && !labelTextures.size) o.material.map.dispose(); o.material.dispose(); }
+      if (o.geometry && o.geometry !== columnGeo && o.geometry !== columnEdges) o.geometry.dispose();
+    });
+  }
+  function fadeXray(group, to, done) {
+    const mats = [];
+    group.traverse((o) => { if (o.material) mats.push(o); });
+    const from = mats.map((o) => o.material.opacity);
+    tween(to ? 480 : 260, (k) => { mats.forEach((o, i) => { o.material.opacity = from[i] + ((to ? o.userData.opacity : 0) - from[i]) * ease(k); }); }, done);
     dirty = true;
+  }
+  function setHeat(levels, moves = []) {
+    const token = ++heatToken;
+    if (xray) { const old = xray; xray = null; fadeXray(old, false, () => disposeXray(old)); }
+    if (!levels) return;
+    const group = new THREE.Group();
+    for (let i = 0; i < 64; i++) {
+      const v = levels[i];
+      if (v < 0.12) continue;
+      const sq = FILES[i % 8] + (Math.floor(i / 8) + 1), { x, z } = squareXZ(sq), color = heatColor(v);
+      const h = 0.1 + 1.15 * v * v;
+      const tile = new THREE.Mesh(squareGeoFlat, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+      tile.rotation.x = -Math.PI / 2; tile.position.set(x, BOARD_TOP + 0.003, z); tile.userData.opacity = 0.3 + 0.45 * v; tile.renderOrder = 1;
+      const col = new THREE.Mesh(columnGeo, new THREE.MeshBasicMaterial({
+        color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
+      }));
+      col.scale.y = h; col.position.set(x, BOARD_TOP + h / 2, z); col.userData.opacity = 0.1 + 0.22 * v; col.renderOrder = 4;
+      const edges = new THREE.LineSegments(columnEdges, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+      edges.scale.y = h; edges.position.copy(col.position); edges.userData.opacity = 0.35 + 0.5 * v; edges.renderOrder = 5;
+      for (const m of [tile, col, edges]) { m.raycast = () => {}; group.add(m); }
+    }
+    moves.forEach((mv, rank) => {
+      const color = heatColor(Math.max(0.35, mv.share));
+      group.add(arrowMesh(mv.from, mv.to, 0.07 + 0.17 * mv.share, color, 0.55 + 0.35 * mv.share));
+      if (rank < 3) {
+        const v = levels['abcdefgh'.indexOf(mv.to[0]) + 8 * (Number(mv.to[1]) - 1)] || 0;
+        const { x, z } = squareXZ(mv.to);
+        const label = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: labelTexture(`${mv.pct}%`, '#' + color.getHexString()), transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false,
+        }));
+        label.scale.set(0.62, 0.31, 1);
+        label.position.set(x, BOARD_TOP + 0.1 + 1.15 * v * v + 0.32, z);
+        label.userData.opacity = 1; label.renderOrder = 7; label.raycast = () => {};
+        group.add(label);
+      }
+    });
+    scene.add(group);
+    xray = group;
+    if (token === heatToken) fadeXray(group, true);
   }
 
   // ---------------------------------------------------------------- a badge floating over a square (the grade of your move)
