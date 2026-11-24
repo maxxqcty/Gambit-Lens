@@ -426,7 +426,12 @@ export function createBoard3D(container, handlers = {}) {
   // setHeat(null) fades it all out.
   let xray = null;              // THREE.Group holding the current picture
   let heatToken = 0;
-  const heatColor = (v) => new THREE.Color().setHSL((55 - 55 * v) / 360, 1, 0.56 - 0.08 * v);   // yellow -> orange -> red
+  // two palettes: 'red' = where the engine's own search went (yellow -> orange -> red),
+  //               'blue' = your best options on your turn (pale cyan -> deep blue)
+  let palette = 'red';
+  const heatColor = (v) => (palette === 'blue'
+    ? new THREE.Color().setHSL((190 + 35 * v) / 360, 0.95, 0.68 - 0.18 * v)
+    : new THREE.Color().setHSL((55 - 55 * v) / 360, 1, 0.56 - 0.08 * v));
   const columnGeo = new THREE.BoxGeometry(0.8, 1, 0.8);
   const columnEdges = new THREE.EdgesGeometry(columnGeo);
   const xrayLabelGeo = new THREE.PlaneGeometry(0.62, 0.31);
@@ -465,6 +470,7 @@ export function createBoard3D(container, handlers = {}) {
   }
   function disposeXray(group) {
     scene.remove(group);
+    dirty = true;                 // redraw, or the last frame would keep showing the old picture
     group.traverse((o) => {
       if (o.material) { if (o.material.map && !labelTextures.size) o.material.map.dispose(); o.material.dispose(); }
       if (o.geometry && o.geometry !== columnGeo && o.geometry !== columnEdges && o.geometry !== xrayLabelGeo) o.geometry.dispose();
@@ -477,8 +483,9 @@ export function createBoard3D(container, handlers = {}) {
     tween(to ? 480 : 260, (k) => { mats.forEach((o, i) => { o.material.opacity = from[i] + ((to ? o.userData.opacity : 0) - from[i]) * ease(k); }); }, done);
     dirty = true;
   }
-  function setHeat(levels, moves = []) {
+  function setHeat(levels, moves = [], colors = 'red') {
     const token = ++heatToken;
+    palette = colors;
     if (xray) { const old = xray; xray = null; fadeXray(old, false, () => disposeXray(old)); }
     if (!levels) return;
     const group = new THREE.Group();
@@ -699,7 +706,7 @@ export function createBoard3D(container, handlers = {}) {
     setPosition, setHighlights, setOrientation, setBadge, setHeat,
     resetView: () => orbitTo(whiteSide ? 0 : Math.PI, DEFAULT.phi, DEFAULT.radius),
     // What is on the board right now (for automated tests): each piece's square, type and 3D position.
-    debug: () => ({
+    debug: () => ({ xray: xray ? { palette, parts: xray.children.length } : null,
       layer: pieceLayer.children.length, tweens: tweens.length, ripples: ripples.filter((r) => r.visible).length, ripplesStarted,
       lifted: lifted ? lifted.entry.obj.userData.sq : null, badge: badge ? badge.sq : null, pointersDown: pointers.size,
       pieces: [...pieceMap].map(([sq, e]) => ({ sq, ch: e.ch, x: e.obj.position.x, y: e.obj.position.y, z: e.obj.position.z, scale: e.obj.scale.x,

@@ -286,6 +286,7 @@ function render() {
   }
   animateNext = false; introNext = false; historyAnim = null;
   const grid = flatEl;
+  const sh = shownHeat();                 // the X-ray picture to draw, if any (red: engine's search, blue: your options)
   grid.innerHTML = '';
   for (let r = 0; r < 8; r++) {
     for (let f = 0; f < 8; f++) {
@@ -295,7 +296,7 @@ function render() {
       const el = document.createElement('div');
       el.className = 'sq ' + ((file + rank) % 2 === 0 ? 'dark' : 'light');
       el.dataset.sq = name;
-      if (heatVisible()) { const i = 'abcdefgh'.indexOf(name[0]) + 8 * (Number(name[1]) - 1); el.style.setProperty('--heat', heatCss(lastHeat.levels[i])); el.classList.add('heat'); }
+      if (sh) { const i = 'abcdefgh'.indexOf(name[0]) + 8 * (Number(name[1]) - 1); el.style.setProperty('--heat', heatCss(sh.levels[i], sh.blue)); el.classList.add('heat'); }
       if (shownLast && shownLast.includes(name)) el.classList.add('last');
       if (name === shownSelected) el.classList.add('selected');
       if (name === kingInCheck) el.classList.add('check');
@@ -320,7 +321,7 @@ function render() {
       grid.appendChild(el);
     }
   }
-  if (heatVisible() && lastHeat.moves.length) drawFlatArrows(grid, lastHeat.moves);
+  if (sh && sh.moves.length) drawFlatArrows(grid, sh.moves, sh.blue);
   if (slide) {
     activeSlide = { fen, move: slide, before: prevFlatPieces, start: performance.now() };
     slideFlat(grid, slide, prevFlatPieces, 0);
@@ -379,7 +380,8 @@ function slideFlat(grid, [from, to], before, elapsed = 0) {
 }
 
 // X-ray arrows on the flat board: one per top candidate, as thick as the search effort behind it
-function drawFlatArrows(grid, moves) {
+function drawFlatArrows(grid, moves, blue = false) {
+  const tint = (v) => (blue ? `hsl(${Math.round(190 + 35 * v)}, 95%, ${Math.round(66 - 16 * v)}%)` : `hsl(${Math.round(55 - 55 * v)}, 100%, 52%)`);
   const cell = (sq) => {
     const file = 'abcdefgh'.indexOf(sq[0]), rank = Number(sq[1]) - 1;
     return { x: (humanWhite ? file : 7 - file) + 0.5, y: (humanWhite ? 7 - rank : rank) + 0.5 };
@@ -389,7 +391,7 @@ function drawFlatArrows(grid, moves) {
     const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len, w = 0.05 + 0.09 * m.share, head = Math.min(0.32, len * 0.4);
     const sx = a.x + ux * 0.25, sy = a.y + uy * 0.25, ex = b.x - ux * head, ey = b.y - uy * head;
     const hx = -uy * Math.max(w * 1.5, 0.12), hy = ux * Math.max(w * 1.5, 0.12);
-    const color = `hsl(${Math.round(55 - 55 * Math.max(0.35, m.share))}, 100%, 52%)`;
+    const color = tint(Math.max(0.35, m.share));
     const label = '';
     return `<g opacity="${(0.3 + 0.35 * m.share).toFixed(2)}"><line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>` +
       `<path d="M${b.x - ux * 0.06},${b.y - uy * 0.06} L${ex + hx},${ey + hy} L${ex - hx},${ey - hy}Z" fill="${color}"/></g>${label}`;
@@ -398,7 +400,7 @@ function drawFlatArrows(grid, moves) {
   const byTarget = new Map();
   moves.forEach((m) => byTarget.set(m.to, (byTarget.get(m.to) || 0) + m.pct));
   const labels = [...byTarget].map(([sq, pct]) => {
-    const c = cell(sq), color = `hsl(${Math.round(55 - 55 * Math.max(0.35, pct / Math.max(...byTarget.values())))}, 100%, 52%)`;
+    const c = cell(sq);
     return `<g class="xl"><rect x="${c.x - 0.27}" y="${c.y + 0.18}" width="0.54" height="0.24" rx="0.12"/><text x="${c.x}" y="${c.y + 0.305}">${pct}%</text></g>`;
   }).join('');
   grid.insertAdjacentHTML('beforeend', `<svg class="xray2d" viewBox="0 0 8 8" aria-hidden="true">${parts}${labels}</svg>`);
@@ -672,7 +674,7 @@ async function newGame() {
   introNext = true; animateNext = false;
   resultEl.hidden = true; clearTimeout(resultTimer);
   viewPly = null; historyAnim = null; updateHistoryBar();
-  lastHeat = null;
+  lastHeat = null; myHeat = null; myHeatFor = '';
   review.reset(); if (side) side.reset(); refreshMoveList(); feedback.hide();
   clearTimeout(badgeTimer);
   if (view) view.setBadge(null);
@@ -691,7 +693,33 @@ var heatOn = false;   // var: read by render(), which can run before this line
 try { heatOn = localStorage.getItem('chess-xray') === '1'; } catch (e) { /* off */ }
 var lastHeat = null;          // {levels: 64 numbers 0..1, counts, top: ['e4', ...]} from the engine's latest think
 var heatShownKey = '';
-const heatCss = (v) => (v < 0.12 ? 'transparent' : `hsla(${Math.round(55 - 55 * v)}, 100%, ${Math.round(58 - 8 * v)}%, ${(0.12 + 0.38 * v).toFixed(2)})`);
+const heatCss = (v, blue = false) => (v < 0.12 ? 'transparent' : blue
+  ? `hsla(${Math.round(190 + 35 * v)}, 95%, ${Math.round(66 - 16 * v)}%, ${(0.14 + 0.4 * v).toFixed(2)})`
+  : `hsla(${Math.round(55 - 55 * v)}, 100%, ${Math.round(58 - 8 * v)}%, ${(0.12 + 0.38 * v).toFixed(2)})`);
+var myHeat = null;            // the same picture for YOUR position: your best options, from the second (review) engine
+var myHeatFor = '';           // the position it is being worked out for
+function humanToMove() { return !!state && state.result === 0 && !busy && (sideToMove(state.fen) === 'w') === humanWhite; }
+// What the X-ray shows right now: on your turn (once worked out) your options in blue, otherwise the engine's search in red.
+function shownHeat() {
+  if (!heatOn || viewPly !== null) return null;
+  if (myHeat && humanToMove() && myHeat.fen === state.fen) return { ...myHeat, blue: true };
+  return lastHeat ? { ...lastHeat, blue: false } : null;
+}
+// Let the second engine search your position briefly, then show its picture in blue.
+async function analyseMine() {
+  if (!heatOn || !humanToMove() || viewPly !== null) return;
+  const fen = state.fen;
+  if (myHeatFor === fen) return;
+  myHeatFor = fen;
+  const g = gen;
+  await analysisCall('setPosition', fen);
+  await analysisCall('think', { ms: 500, depth: 12 });
+  const data = await analysisCall('heat');
+  if (g !== gen || !state || state.fen !== fen) return;      // you already moved (or a new game began)
+  myHeat = heatFrom(data, fen);
+  if (myHeat) myHeat.fen = fen;
+  applyHeat();
+}
 function heatFrom(data, fen) {
   const counts = data.squares;
   const max = Math.max(...counts);
@@ -705,13 +733,13 @@ function heatFrom(data, fen) {
     .map((m) => ({ from: m.uci.slice(0, 2), to: m.uci.slice(2, 4), share: m.n / best, pct: Math.round((100 * m.n) / total), san: lineToSan(fen, m.uci)[0] }));
   return { levels, counts, moves, key: data.moves.map((m) => m.uci + m.n).join() };
 }
-const heatVisible = () => heatOn && !!lastHeat && viewPly === null;
+const heatVisible = () => !!shownHeat();
 function applyHeat() {
-  const show = heatVisible();
-  const key = show ? lastHeat.key : '';
+  const sh = shownHeat();
+  const key = sh ? sh.key + (sh.blue ? 'B' : 'R') : '';
   if (key !== heatShownKey) {
     heatShownKey = key;
-    if (view) view.setHeat(show ? lastHeat.levels : null, show ? lastHeat.moves : []);
+    if (view) view.setHeat(sh ? sh.levels : null, sh ? sh.moves : [], sh && sh.blue ? 'blue' : 'red');
     if (mode === '2d' && state) render();
   }
   const focus = document.getElementById('ce-focus');
@@ -720,6 +748,13 @@ function applyHeat() {
     focus.innerHTML = '<b>X-ray</b> where its search went' + lastHeat.moves.slice(0, 3).map((m) =>
       `<span class="xr"><em>${m.san}</em><i style="width:${Math.max(6, Math.round(m.share * 100))}%"></i><small>${m.pct}%</small></span>`).join('');
   }
+  const mine = document.getElementById('cy-focus');
+  const myShown = !!(sh && sh.blue);
+  mine.hidden = !(heatOn && (myShown || humanToMove()));
+  mine.innerHTML = '<b>X-ray</b> your best options' + (myShown
+    ? sh.moves.slice(0, 3).map((m) => `<span class="xr"><em>${m.san}</em><i style="width:${Math.max(6, Math.round(m.share * 100))}%"></i><small>${m.pct}%</small></span>`).join('')
+    : '<span class="none">working them out…</span>');
+  if (heatOn) analyseMine();
   const btn = document.getElementById('xray-toggle');
   btn.setAttribute('aria-pressed', String(heatOn));
   btn.classList.toggle('on', heatOn);
@@ -743,5 +778,5 @@ newGame();
 // Handy for automated checks from the browser console.
 window.__chess = {
   get state() { return state; }, get busy() { return busy; }, get selected() { return selected; }, get humanWhite() { return humanWhite; },
-  get viewPly() { return viewPly; }, get mode() { return mode; }, get heat() { return lastHeat; }, get heatOn() { return heatOn; }, goToPly, backToGame, currentPgn, view, call, refresh, review,
+  get viewPly() { return viewPly; }, get mode() { return mode; }, get heat() { return lastHeat; }, get myHeat() { return myHeat; }, get heatOn() { return heatOn; }, goToPly, backToGame, currentPgn, view, call, refresh, review,
 };

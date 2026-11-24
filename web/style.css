@@ -608,3 +608,9 @@ body.is3d .viewreset[hidden], body.is2d .viewreset { display: none; }
 .pfocus .xr em { font-style: normal; font-weight: 800; color: var(--ink); }
 .pfocus .xr i { display: block; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #ffd54a, #ff5a2c); box-shadow: 0 0 10px rgba(255, 110, 50, 0.45); }
 .pfocus .xr small { text-align: right; font-weight: 800; color: #ffb36b; font-variant-numeric: tabular-nums; }
+.pfocus.mine b { color: #7cc8ff; }
+.pfocus.mine .xr i { background: linear-gradient(90deg, #9fe6ff, #2f7dff); box-shadow: 0 0 10px rgba(60, 140, 255, 0.45); }
+.pfocus.mine .xr small { color: #8fcaff; }
+/* the engine card takes whatever height is left, so the "You" card (with your best options) never spills over */
+#card-engine { flex: 1 1 0; min-height: 150px; }
+#card-you { flex: 0 0 auto; }
