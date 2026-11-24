@@ -538,3 +538,32 @@ body.is3d .sidecol:not([hidden]) {
 .acc b { font: 800 1.12rem/1 var(--font-ui); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .acc b small { font: 700 0.72rem var(--font-ui); margin-left: 1px; }
 .acc-bar { grid-column: 1 / -1; height: 3px; margin-top: 4px; }
+
+/* ---------------------------------------------------------------- 2D board, polished ---------------- */
+body.is2d #board2d {
+  border: 0; border-radius: 10px; padding: 0;
+  box-shadow: 0 0 0 10px #3b2516, 0 0 0 11px rgba(227, 189, 110, 0.55), 0 0 0 12px #241509, 0 28px 80px rgba(0, 0, 0, 0.65);
+}
+body.is2d #board2d .sq.light { background: linear-gradient(135deg, #f3e2bf, #ead3a6); }
+body.is2d #board2d .sq.dark { background: linear-gradient(135deg, #b98a5c, #a6764b); }
+body.is2d #board2d .piece {
+  font-family: 'Segoe UI Symbol', 'DejaVu Sans', 'Noto Sans Symbols 2', serif; line-height: 1;
+  transition: transform 0.15s var(--ease), filter 0.15s;
+  filter: drop-shadow(0 calc(var(--b2d, 480px) / 8 * 0.05) calc(var(--b2d, 480px) / 8 * 0.04) rgba(0, 0, 0, 0.45));
+}
+body.is2d #board2d .piece.w { color: #fbf6ea; -webkit-text-stroke: calc(var(--b2d, 480px) / 8 * 0.025) #2b2118; text-shadow: none; paint-order: stroke fill; }
+body.is2d #board2d .piece.b { color: #26211d; -webkit-text-stroke: calc(var(--b2d, 480px) / 8 * 0.012) #0d0b09; text-shadow: 0 -1px 0 rgba(255, 255, 255, 0.18); }
+body.is2d #board2d .sq:hover .piece { transform: translateY(-3%) scale(1.06); }
+/* highlights */
+body.is2d #board2d .sq.last::before { background: rgba(255, 214, 90, 0.42); }
+body.is2d #board2d .sq.selected::before { background: rgba(255, 214, 90, 0.62); box-shadow: inset 0 0 0 3px rgba(255, 236, 160, 0.9); }
+body.is2d #board2d .sq.check::before { background: radial-gradient(circle, rgba(255, 40, 40, 0.85) 0%, rgba(220, 30, 30, 0.45) 45%, transparent 72%); }
+body.is2d #board2d .sq.target::after { width: 30%; height: 30%; background: rgba(20, 30, 40, 0.28); border: 0; box-shadow: none; }
+body.is2d #board2d .sq.target.capture::after { width: 100%; height: 100%; border-radius: 0; background: radial-gradient(circle, transparent 62%, rgba(20, 30, 40, 0.32) 63%); }
+body.is2d #board2d .sq.target:hover::after { background: rgba(20, 30, 40, 0.45); }
+body.is2d #board2d .sq.target.capture:hover::after { background: radial-gradient(circle, transparent 62%, rgba(20, 30, 40, 0.5) 63%); }
+body.is2d #board2d .sq.selected .piece { transform: translateY(-4%) scale(1.08); }
+/* coordinates tucked in the corners, in the board's own colours */
+body.is2d #board2d .coord { font: 800 clamp(0.55rem, calc(var(--b2d, 480px) / 8 * 0.17), 0.82rem) var(--font-ui); opacity: 0.9; }
+body.is2d #board2d .sq.light .coord { color: #a6764b; }
+body.is2d #board2d .sq.dark .coord { color: #f3e2bf; }

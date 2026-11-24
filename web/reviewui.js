@@ -135,10 +135,10 @@ export function plyFromGraphClick(svg, clientX, n) {
 // Two cards at the top of the panel: your accuracy and the engine's, each with a bar.
 export function renderAccuracy(el, review, humanSide) {
   const mine = review.summary(humanSide), theirs = review.summary(humanSide === 'w' ? 'b' : 'w');
-  if (mine.accuracy === null && theirs.accuracy === null) { el.hidden = true; return; }
+  if (!review.entries.length) { el.hidden = true; return; }   // shown from the first move; '–' until a move is scored (book moves are not)
   const card = (label, s, cls) => {
     const v = s.accuracy === null ? null : Math.round(s.accuracy);
-    return `<span class="acc ${cls}"><span class="acc-who">${label}</span>` +
+    return `<span class="acc ${cls}" title="${v === null ? 'Opening (book) moves are not scored; accuracy starts after the opening' : 'Accuracy'}"><span class="acc-who">${label}</span>` +
       `<b>${v === null ? '–' : v}${v === null ? '' : '<small>%</small>'}</b>` +
       `<i class="acc-bar"><i style="width:${v === null ? 0 : v}%"></i></i></span>`;
   };

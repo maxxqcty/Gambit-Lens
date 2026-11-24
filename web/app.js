@@ -348,7 +348,9 @@ function slideFlat(grid, [from, to], before, elapsed = 0) {
       { transform: 'translate(0, 0) scale(1.08)', offset: 0.85 },
       { transform: 'none' },
     ], { duration: ms, delay: -elapsed, easing: 'cubic-bezier(0.22, 0.8, 0.25, 1)' });
-    anim.onfinish = anim.oncancel = () => dest.classList.remove('sliding');
+    const settle = () => dest.classList.remove('sliding');
+    anim.onfinish = anim.oncancel = settle;
+    setTimeout(settle, Math.max(0, ms - elapsed) + 60);   // in case a slow frame delays the finish event
   };
   // a piece that was captured on the destination square fades out under the arriving one
   const victim = before && before[to];
