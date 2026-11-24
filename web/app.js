@@ -282,13 +282,6 @@ function render() {
     if (mode !== '2d') return;
   }
   animateNext = false; introNext = false; historyAnim = null;
-  // a redraw while a piece is still sliding would make it jump: wait for the slide to finish
-  if (!slide && performance.now() < slideUntil) {
-    clearTimeout(slideRedraw);
-    slideRedraw = setTimeout(() => { if (state) render(); }, slideUntil - performance.now() + 10);
-    updateStatus();
-    return;
-  }
   const grid = flatEl;
   grid.innerHTML = '';
   for (let r = 0; r < 8; r++) {
@@ -324,15 +317,21 @@ function render() {
       grid.appendChild(el);
     }
   }
-  if (slide) slideFlat(grid, slide, prevFlatPieces);
+  if (slide) {
+    activeSlide = { fen, move: slide, before: prevFlatPieces, start: performance.now() };
+    slideFlat(grid, slide, prevFlatPieces, 0);
+  } else if (activeSlide && activeSlide.fen === fen && performance.now() - activeSlide.start < 280) {
+    // redrawn mid-slide (a highlight or badge changed): carry on the same slide from where it had got to
+    slideFlat(grid, activeSlide.move, activeSlide.before, performance.now() - activeSlide.start);
+  }
   prevFlatPieces = pieces;
   updateStatus();
 }
 
 // ---- sliding pieces on the flat board ----
 let prevFlatPieces = null;
-let slideUntil = 0, slideRedraw = 0;   // when the current slide ends, and the redraw waiting for it   // what the flat board showed last time (to fade out a piece that was just captured)
-function slideFlat(grid, [from, to], before) {
+let activeSlide = null;   // the slide in progress: {fen, move, before, start}   // what the flat board showed last time (to fade out a piece that was just captured)
+function slideFlat(grid, [from, to], before, elapsed = 0) {
   const size = grid.clientWidth / 8;
   if (!size) return;
   const cell = (sq) => {   // where a square sits on screen (column, row), with your side at the bottom
@@ -348,7 +347,7 @@ function slideFlat(grid, [from, to], before) {
       { transform: `translate(${(p.c - q.c) * size}px, ${(p.r - q.r) * size}px) scale(1.08)` },
       { transform: 'translate(0, 0) scale(1.08)', offset: 0.85 },
       { transform: 'none' },
-    ], { duration: ms, easing: 'cubic-bezier(0.22, 0.8, 0.25, 1)' });
+    ], { duration: ms, delay: -elapsed, easing: 'cubic-bezier(0.22, 0.8, 0.25, 1)' });
     anim.onfinish = anim.oncancel = () => dest.classList.remove('sliding');
   };
   // a piece that was captured on the destination square fades out under the arriving one
@@ -360,11 +359,10 @@ function slideFlat(grid, [from, to], before) {
     ghost.className = 'piece ghost ' + (victim === victim.toUpperCase() ? 'w' : 'b');
     ghost.textContent = GLYPH[victim] + '︎';
     dest.prepend(ghost);
-    const fade = ghost.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.6)' }], { duration: 320, delay: 140, fill: 'forwards' });
+    const fade = ghost.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.6)' }], { duration: 320, delay: 140 - elapsed, fill: 'forwards' });
     fade.onfinish = () => ghost.remove();
   }
   move(from, to, 300);
-  slideUntil = performance.now() + 320;
   // castling: the rook slides too
   const mover = arriving && arriving.toLowerCase();
   if (mover === 'k' && Math.abs('abcdefgh'.indexOf(from[0]) - 'abcdefgh'.indexOf(to[0])) === 2) {
