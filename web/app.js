@@ -696,7 +696,6 @@ if (view) {
     fen: viewPly === null || !review.entries.length ? state.fen : historyFen(viewPly),
     humanWhite, live: viewPly === null, viewPly, entries: review.entries,
     levelName: LEVEL_NAMES[levelEl.value], result: viewPly === null ? state.result : 0,
-    accuracy: review.summary(humanWhite ? 'w' : 'b').accuracy,
   }));
   document.querySelectorAll('input[name=level]').forEach((r) => r.addEventListener('change', () => side.update()));
 }

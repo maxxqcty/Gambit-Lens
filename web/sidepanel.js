@@ -1,7 +1,7 @@
 // The left side of the page: an evaluation bar, and a card for each player.
 //  - Engine card: what the engine is thinking right now. After every finished search depth it lists the depth,
 //    its evaluation and the line of moves it expects, with how many positions it has looked at.
-//  - Your card: your accuracy, how many moves you have played, and how many of each grade you have earned.
+//  - Your card: how many moves you have played, how many matched the engine's top choice, and how many of each grade you have earned.
 //  - Both cards show the pieces that side has captured and who is ahead in material.
 import { GRADES, evalSeries, winPercent } from './grading.js';
 import { toSan } from './san.js';
@@ -198,7 +198,7 @@ export class SidePanel {
     if (!myTurn) this.$('cy-state').textContent = c.result !== 0 ? 'Game over' : 'Engine to move';
     const mine = c.entries.filter((e) => e.side === humanSide);
     this.$('cy-moves').textContent = String(mine.length);
-    this.$('cy-acc').textContent = c.accuracy === null || c.accuracy === undefined ? '–' : `${Math.round(c.accuracy)}%`;
+    this.$('cy-best').textContent = String(mine.filter((e) => e.grade === 'best' || e.grade === 'brilliant').length);
     const counts = {};
     for (const e of mine) if (e.grade) counts[e.grade] = (counts[e.grade] || 0) + 1;
     const chips = Object.entries(GRADES).filter(([k]) => counts[k]).map(([k, g]) =>
