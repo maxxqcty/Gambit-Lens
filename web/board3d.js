@@ -500,10 +500,8 @@ export function createBoard3D(container, handlers = {}) {
       const col = new THREE.Mesh(columnGeo, new THREE.MeshBasicMaterial({
         color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
       }));
-      if (blue) { col.scale.x = 0.55; col.scale.z = 0.55; }    // blue stands inside red where both are shown
       col.scale.y = h; col.position.set(x, BOARD_TOP + h / 2, z); col.userData.opacity = 0.1 + 0.22 * v; col.renderOrder = 4;
       const edges = new THREE.LineSegments(columnEdges, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
-      if (blue) { edges.scale.x = 0.55; edges.scale.z = 0.55; }
       edges.scale.y = h; edges.position.copy(col.position); edges.userData.opacity = 0.35 + 0.5 * v; edges.renderOrder = 5;
       for (const m of [tile, col, edges]) { m.raycast = () => {}; group.add(m); }
     }
