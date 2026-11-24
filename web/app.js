@@ -170,6 +170,7 @@ if (view) {
     sideEl.hidden = !sideShown;
     const left = sideShown ? sideEl.getBoundingClientRect().right + 18 : 0;
     view.setInsets(top, bottom, right, left);
+    document.documentElement.style.setProperty('--ins-right', `${Math.round(right)}px`);
     // the flat board: the biggest square that fits in the space the panels leave free
     const reserve = Math.max(top, 84), freeW = window.innerWidth - right - left, freeH = window.innerHeight - bottom - reserve;
     const size = Math.max(200, Math.min(freeW - 32, freeH - 8));
