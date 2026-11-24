@@ -514,3 +514,8 @@ body.is3d .sidecol:not([hidden]) {
 .preview .alt { flex-basis: 100%; font-size: 0.78rem; color: var(--ink-2); }
 @media (max-height: 760px) { body.is3d .sidecol:not([hidden]) { top: 84px; } .think li:nth-child(n+5) { display: none; } }
 .sidecol .pcard, .sidecol .evalbar { pointer-events: auto; }
+.ptally { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.tchip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); font-size: 0.78rem; color: var(--ink-2); }
+.tchip .gdot { width: 1.35rem; height: 1.35rem; font-size: 0.6rem; }
+.tchip b { color: var(--ink); margin-left: 2px; }
+#eb-text { font-size: 0.5rem; letter-spacing: -0.04em; }

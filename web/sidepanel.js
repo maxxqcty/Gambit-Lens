@@ -1,8 +1,7 @@
 // The left side of the page: an evaluation bar, and a card for each player.
 //  - Engine card: what the engine is thinking right now. After every finished search depth it lists the depth,
 //    its evaluation and the line of moves it expects, with how many positions it has looked at.
-//  - Your card: how long you have been thinking, your total time, and the review of your last move (what you
-//    played, its grade, and what the engine would have played instead).
+//  - Your card: your accuracy, how many moves you have played, and how many of each grade you have earned.
 //  - Both cards show the pieces that side has captured and who is ahead in material.
 import { GRADES, evalSeries, winPercent } from './grading.js';
 import { toSan } from './san.js';
@@ -128,9 +127,7 @@ export class SidePanel {
     if (!c) return;
     if (this.thinking) this.$('ce-state').textContent = `Thinking · ${((performance.now() - this.thinkStart) / 1000).toFixed(1)}s`;
     if (this.turnStart !== null && c.result === 0) {
-      const now = performance.now() - this.turnStart;
-      this.$('cy-state').textContent = `Your turn · ${fmtTime(now)}`;
-      this.$('cy-total').textContent = fmtTime(this.yourTotal + now);
+      this.$('cy-state').textContent = 'Your turn';
     }
   }
 
@@ -199,18 +196,13 @@ export class SidePanel {
     const myTurn = this.turnStart !== null && c.result === 0;
     this.root.querySelector('#card-you').classList.toggle('active', myTurn);
     if (!myTurn) this.$('cy-state').textContent = c.result !== 0 ? 'Game over' : 'Engine to move';
-    this.$('cy-total').textContent = fmtTime(this.yourTotal + (myTurn ? performance.now() - this.turnStart : 0));
-    this.$('cy-lastt').textContent = this.yourLast === null ? '–' : `${(this.yourLast / 1000).toFixed(1)}s`;
     const mine = c.entries.filter((e) => e.side === humanSide);
-    const lastMine = mine[mine.length - 1];
-    const rev = this.$('cy-review');
-    if (!lastMine) rev.innerHTML = '<span class="none">Your moves are reviewed here.</span>';
-    else if (!lastMine.grade) rev.innerHTML = `<span class="mv">${esc(lastMine.san)}</span> <span class="none">reviewing…</span>`;
-    else {
-      const g = GRADES[lastMine.grade];
-      const better = lastMine.bestSan && lastMine.bestSan !== lastMine.san && !['best', 'book', 'brilliant'].includes(lastMine.grade);
-      rev.innerHTML = `<span class="mv">${esc(lastMine.san)}</span><i class="gdot" style="--c:${g.color}">${esc(g.symbol)}</i><span style="color:${g.color}">${g.label}</span>` +
-        (better ? `<span class="alt">Engine preferred <b>${esc(lastMine.bestSan)}</b></span>` : '');
-    }
+    this.$('cy-moves').textContent = String(mine.length);
+    this.$('cy-acc').textContent = c.accuracy === null || c.accuracy === undefined ? '–' : `${Math.round(c.accuracy)}%`;
+    const counts = {};
+    for (const e of mine) if (e.grade) counts[e.grade] = (counts[e.grade] || 0) + 1;
+    const chips = Object.entries(GRADES).filter(([k]) => counts[k]).map(([k, g]) =>
+      `<span class="tchip" title="${g.label}"><i class="gdot" style="--c:${g.color}">${esc(g.symbol)}</i>${g.label}<b>${counts[k]}</b></span>`).join('');
+    this.$('cy-tally').innerHTML = chips || '<span class="none">Your move grades add up here.</span>';
   }
 }
