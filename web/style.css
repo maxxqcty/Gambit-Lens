@@ -617,3 +617,5 @@ body.is3d .viewreset[hidden], body.is2d .viewreset { display: none; }
 /* both X-ray layers on the flat board: red fills the square, blue is a disc in its middle */
 .sq.heat::before { background: radial-gradient(circle, var(--heat2, transparent) 0 42%, transparent 44%), var(--heat, transparent); }
 .xray2d .xl.b rect { stroke: rgba(120, 190, 255, 0.7); stroke-width: 0.02; }
+/* blue tints the whole square again (as before), laid over any red tint */
+.sq.heat::before { background: linear-gradient(var(--heat2, transparent), var(--heat2, transparent)), var(--heat, transparent); }
