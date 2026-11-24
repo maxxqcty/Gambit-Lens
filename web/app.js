@@ -267,6 +267,8 @@ function render() {
       if (m.startsWith(selected)) targets.set(m.slice(2, 4), true);
     }
   }
+  // the move to slide on the flat board: the one just played, or the step taken through the game's history
+  const slide = live ? (animateNext ? lastMove : null) : historyAnim;
   if (view) {                               // ---- 3D board ----
     if (live) view.setPosition(pieces, { lastMove, animate: animateNext, intro: introNext });
     else view.setPosition(pieces, { lastMove: historyAnim || undefined, animate: !!historyAnim });
@@ -278,6 +280,14 @@ function render() {
     });
     updateStatus();
     if (mode !== '2d') return;
+  }
+  animateNext = false; introNext = false; historyAnim = null;
+  // a redraw while a piece is still sliding would make it jump: wait for the slide to finish
+  if (!slide && performance.now() < slideUntil) {
+    clearTimeout(slideRedraw);
+    slideRedraw = setTimeout(() => { if (state) render(); }, slideUntil - performance.now() + 10);
+    updateStatus();
+    return;
   }
   const grid = flatEl;
   grid.innerHTML = '';
@@ -314,7 +324,54 @@ function render() {
       grid.appendChild(el);
     }
   }
+  if (slide) slideFlat(grid, slide, prevFlatPieces);
+  prevFlatPieces = pieces;
   updateStatus();
+}
+
+// ---- sliding pieces on the flat board ----
+let prevFlatPieces = null;
+let slideUntil = 0, slideRedraw = 0;   // when the current slide ends, and the redraw waiting for it   // what the flat board showed last time (to fade out a piece that was just captured)
+function slideFlat(grid, [from, to], before) {
+  const size = grid.clientWidth / 8;
+  if (!size) return;
+  const cell = (sq) => {   // where a square sits on screen (column, row), with your side at the bottom
+    const file = 'abcdefgh'.indexOf(sq[0]), rank = Number(sq[1]) - 1;
+    return { c: humanWhite ? file : 7 - file, r: humanWhite ? 7 - rank : rank };
+  };
+  const move = (a, b, ms) => {
+    const dest = grid.querySelector(`[data-sq="${b}"]`), piece = dest && dest.querySelector('.piece:not(.ghost)');
+    if (!piece || !piece.animate) return;
+    const p = cell(a), q = cell(b);
+    dest.classList.add('sliding');                         // above the other squares, not clipped, while it moves
+    const anim = piece.animate([
+      { transform: `translate(${(p.c - q.c) * size}px, ${(p.r - q.r) * size}px) scale(1.08)` },
+      { transform: 'translate(0, 0) scale(1.08)', offset: 0.85 },
+      { transform: 'none' },
+    ], { duration: ms, easing: 'cubic-bezier(0.22, 0.8, 0.25, 1)' });
+    anim.onfinish = anim.oncancel = () => dest.classList.remove('sliding');
+  };
+  // a piece that was captured on the destination square fades out under the arriving one
+  const victim = before && before[to];
+  const arriving = parsePieces(viewPly === null ? state.fen : historyFen(viewPly))[to];
+  if (victim && arriving && victim !== arriving && (victim === victim.toUpperCase()) !== (arriving === arriving.toUpperCase())) {
+    const dest = grid.querySelector(`[data-sq="${to}"]`);
+    const ghost = document.createElement('span');
+    ghost.className = 'piece ghost ' + (victim === victim.toUpperCase() ? 'w' : 'b');
+    ghost.textContent = GLYPH[victim] + '︎';
+    dest.prepend(ghost);
+    const fade = ghost.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.6)' }], { duration: 320, delay: 140, fill: 'forwards' });
+    fade.onfinish = () => ghost.remove();
+  }
+  move(from, to, 300);
+  slideUntil = performance.now() + 320;
+  // castling: the rook slides too
+  const mover = arriving && arriving.toLowerCase();
+  if (mover === 'k' && Math.abs('abcdefgh'.indexOf(from[0]) - 'abcdefgh'.indexOf(to[0])) === 2) {
+    const kingside = to[0] === 'g', rank = to[1];
+    const fromRook = (kingside ? 'h' : 'a') + rank, toRook = (kingside ? 'f' : 'd') + rank;
+    if (from[0] === 'e') move(fromRook, toRook, 300); else move(toRook, fromRook, 300);   // stepping back undoes castling
+  }
 }
 
 function updateStatus() {

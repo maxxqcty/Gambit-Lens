@@ -525,3 +525,8 @@ body.is3d .sidecol:not([hidden]) {
 .sq.heat::before { content: ''; position: absolute; inset: 0; background: var(--heat); pointer-events: none; }
 .pfocus { margin: 6px 0 0; font-size: 0.74rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .pfocus b { color: #ffb36b; margin-right: 4px; }
+
+/* sliding pieces on the flat board */
+.sq.sliding { overflow: visible; z-index: 5; }
+.sq.sliding .piece:not(.ghost) { filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45)); }
+.piece.ghost { position: absolute; z-index: 0; pointer-events: none; }
