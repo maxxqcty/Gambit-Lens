@@ -424,7 +424,7 @@ export function createBoard3D(container, handlers = {}) {
   //   - an arrow from the piece to the square for each top candidate, as thick as its effort,
   //   - a percentage label over the top candidates' columns.
   // setHeat(null) fades it all out.
-  let xray = null;              // THREE.Group holding the current picture
+  const layers = { red: null, blue: null };   // one THREE.Group per picture: the engine's search (red), your options (blue)
   let heatToken = 0;
   // two palettes: 'red' = where the engine's own search went (yellow -> orange -> red),
   //               'blue' = your best options on your turn (pale cyan -> deep blue)
@@ -486,7 +486,8 @@ export function createBoard3D(container, handlers = {}) {
   function setHeat(levels, moves = [], colors = 'red') {
     const token = ++heatToken;
     palette = colors;
-    if (xray) { const old = xray; xray = null; fadeXray(old, false, () => disposeXray(old)); }
+    const blue = colors === 'blue';
+    if (layers[colors]) { const old = layers[colors]; layers[colors] = null; fadeXray(old, false, () => disposeXray(old)); }
     if (!levels) return;
     const group = new THREE.Group();
     for (let i = 0; i < 64; i++) {
@@ -499,8 +500,10 @@ export function createBoard3D(container, handlers = {}) {
       const col = new THREE.Mesh(columnGeo, new THREE.MeshBasicMaterial({
         color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
       }));
+      if (blue) { col.scale.x = 0.55; col.scale.z = 0.55; }    // blue stands inside red where both are shown
       col.scale.y = h; col.position.set(x, BOARD_TOP + h / 2, z); col.userData.opacity = 0.1 + 0.22 * v; col.renderOrder = 4;
       const edges = new THREE.LineSegments(columnEdges, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+      if (blue) { edges.scale.x = 0.55; edges.scale.z = 0.55; }
       edges.scale.y = h; edges.position.copy(col.position); edges.userData.opacity = 0.35 + 0.5 * v; edges.renderOrder = 5;
       for (const m of [tile, col, edges]) { m.raycast = () => {}; group.add(m); }
     }
@@ -519,12 +522,13 @@ export function createBoard3D(container, handlers = {}) {
       }));
       label.scale.set(0.66, 0.33, 1);         // under a square wide, so neighbours never touch
       // upright, low, at the front edge of its own square: neighbouring labels are a whole square apart
-      label.position.set(x, BOARD_TOP + 0.26, z + (whiteSide ? 0.25 : -0.25));
+      const edge = (blue ? -0.25 : 0.25) * (whiteSide ? 1 : -1);   // red at the front edge of the square, blue at the back
+      label.position.set(x, BOARD_TOP + 0.26, z + edge);
       label.userData.opacity = 0.8; label.renderOrder = 7; label.raycast = () => {};
       group.add(label);
     }
     scene.add(group);
-    xray = group;
+    layers[colors] = group;
     if (token === heatToken) fadeXray(group, true);
   }
 
@@ -706,7 +710,7 @@ export function createBoard3D(container, handlers = {}) {
     setPosition, setHighlights, setOrientation, setBadge, setHeat,
     resetView: () => orbitTo(whiteSide ? 0 : Math.PI, DEFAULT.phi, DEFAULT.radius),
     // What is on the board right now (for automated tests): each piece's square, type and 3D position.
-    debug: () => ({ xray: xray ? { palette, parts: xray.children.length } : null,
+    debug: () => ({ xray: layers.red || layers.blue ? { palette: layers.red ? 'red' : 'blue', red: !!layers.red, blue: !!layers.blue } : null,
       layer: pieceLayer.children.length, tweens: tweens.length, ripples: ripples.filter((r) => r.visible).length, ripplesStarted,
       lifted: lifted ? lifted.entry.obj.userData.sq : null, badge: badge ? badge.sq : null, pointersDown: pointers.size,
       pieces: [...pieceMap].map(([sq, e]) => ({ sq, ch: e.ch, x: e.obj.position.x, y: e.obj.position.y, z: e.obj.position.z, scale: e.obj.scale.x,

@@ -286,7 +286,7 @@ function render() {
   }
   animateNext = false; introNext = false; historyAnim = null;
   const grid = flatEl;
-  const sh = shownHeat();                 // the X-ray picture to draw, if any (red: engine's search, blue: your options)
+  const heatR = redHeat(), heatB = blueHeat();   // the X-ray layers to draw (red: engine's search, blue: your options)
   grid.innerHTML = '';
   for (let r = 0; r < 8; r++) {
     for (let f = 0; f < 8; f++) {
@@ -296,7 +296,12 @@ function render() {
       const el = document.createElement('div');
       el.className = 'sq ' + ((file + rank) % 2 === 0 ? 'dark' : 'light');
       el.dataset.sq = name;
-      if (sh) { const i = 'abcdefgh'.indexOf(name[0]) + 8 * (Number(name[1]) - 1); el.style.setProperty('--heat', heatCss(sh.levels[i], sh.blue)); el.classList.add('heat'); }
+      if (heatR || heatB) {
+        const i = 'abcdefgh'.indexOf(name[0]) + 8 * (Number(name[1]) - 1);
+        if (heatR) el.style.setProperty('--heat', heatCss(heatR.levels[i], false));
+        if (heatB) el.style.setProperty('--heat2', heatCss(heatB.levels[i], true));
+        el.classList.add('heat');
+      }
       if (shownLast && shownLast.includes(name)) el.classList.add('last');
       if (name === shownSelected) el.classList.add('selected');
       if (name === kingInCheck) el.classList.add('check');
@@ -321,7 +326,8 @@ function render() {
       grid.appendChild(el);
     }
   }
-  if (sh && sh.moves.length) drawFlatArrows(grid, sh.moves, sh.blue);
+  if (heatR && heatR.moves.length) drawFlatArrows(grid, heatR.moves, false);
+  if (heatB && heatB.moves.length) drawFlatArrows(grid, heatB.moves, true);
   if (slide) {
     activeSlide = { fen, move: slide, before: prevFlatPieces, start: performance.now() };
     slideFlat(grid, slide, prevFlatPieces, 0);
@@ -401,7 +407,8 @@ function drawFlatArrows(grid, moves, blue = false) {
   moves.forEach((m) => byTarget.set(m.to, (byTarget.get(m.to) || 0) + m.pct));
   const labels = [...byTarget].map(([sq, pct]) => {
     const c = cell(sq);
-    return `<g class="xl"><rect x="${c.x - 0.27}" y="${c.y + 0.18}" width="0.54" height="0.24" rx="0.12"/><text x="${c.x}" y="${c.y + 0.305}">${pct}%</text></g>`;
+    const dy = blue ? -0.42 : 0.18;      // red in the lower half of the square, blue in the upper half
+    return `<g class="xl ${blue ? 'b' : 'r'}"><rect x="${c.x - 0.27}" y="${c.y + dy}" width="0.54" height="0.24" rx="0.12"/><text x="${c.x}" y="${c.y + dy + 0.125}">${pct}%</text></g>`;
   }).join('');
   grid.insertAdjacentHTML('beforeend', `<svg class="xray2d" viewBox="0 0 8 8" aria-hidden="true">${parts}${labels}</svg>`);
 }
@@ -693,19 +700,18 @@ sideEl.addEventListener('change', newGame);
 var heatOn = false;   // var: read by render(), which can run before this line
 try { heatOn = localStorage.getItem('chess-xray') === '1'; } catch (e) { /* off */ }
 var lastHeat = null;          // {levels: 64 numbers 0..1, counts, top: ['e4', ...]} from the engine's latest think
-var heatShownKey = '';
+var heatShownKey = '', heatShownKeyBlue = '';
 const heatCss = (v, blue = false) => (v < 0.12 ? 'transparent' : blue
   ? `hsla(${Math.round(190 + 35 * v)}, 95%, ${Math.round(66 - 16 * v)}%, ${(0.14 + 0.4 * v).toFixed(2)})`
   : `hsla(${Math.round(55 - 55 * v)}, 100%, ${Math.round(58 - 8 * v)}%, ${(0.12 + 0.38 * v).toFixed(2)})`);
 var myHeat = null;            // the same picture for YOUR position: your best options, from the second (review) engine
 var myHeatFor = '';           // the position it is being worked out for
 function humanToMove() { return !!state && state.result === 0 && !busy && (sideToMove(state.fen) === 'w') === humanWhite; }
-// What the X-ray shows right now: on your turn (once worked out) your options in blue, otherwise the engine's search in red.
-function shownHeat() {
-  if (!heatOn || viewPly !== null) return null;
-  if (myHeat && humanToMove() && myHeat.fen === state.fen) return { ...myHeat, blue: true };
-  return lastHeat ? { ...lastHeat, blue: false } : null;
-}
+// The X-ray layers to show right now: red = where the engine's search went on its last move, blue = your best
+// options (on your turn, once worked out). Both can be on the board at once.
+function redHeat() { return heatOn && viewPly === null && lastHeat ? lastHeat : null; }
+function blueHeat() { return heatOn && viewPly === null && myHeat && humanToMove() && myHeat.fen === state.fen ? myHeat : null; }
+function shownHeat() { return redHeat() || blueHeat(); }
 // Let the second engine search your position briefly, then show its picture in blue.
 async function analyseMine() {
   if (!heatOn || !humanToMove() || viewPly !== null) return;
@@ -736,11 +742,12 @@ function heatFrom(data, fen) {
 }
 const heatVisible = () => !!shownHeat();
 function applyHeat() {
-  const sh = shownHeat();
-  const key = sh ? sh.key + (sh.blue ? 'B' : 'R') : '';
-  if (key !== heatShownKey) {
-    heatShownKey = key;
-    if (view) view.setHeat(sh ? sh.levels : null, sh ? sh.moves : [], sh && sh.blue ? 'blue' : 'red');
+  const red = redHeat(), blue = blueHeat();
+  const keyR = red ? red.key : '', keyB = blue ? blue.key : '';
+  if (keyR !== heatShownKey || keyB !== heatShownKeyBlue) {
+    if (view && keyR !== heatShownKey) view.setHeat(red ? red.levels : null, red ? red.moves : [], 'red');
+    if (view && keyB !== heatShownKeyBlue) view.setHeat(blue ? blue.levels : null, blue ? blue.moves : [], 'blue');
+    heatShownKey = keyR; heatShownKeyBlue = keyB;
     if (mode === '2d' && state) render();
   }
   const focus = document.getElementById('ce-focus');
@@ -750,10 +757,10 @@ function applyHeat() {
       `<span class="xr"><em>${m.san}</em><i style="width:${Math.max(6, Math.round(m.share * 100))}%"></i><small>${m.pct}%</small></span>`).join('');
   }
   const mine = document.getElementById('cy-focus');
-  const myShown = !!(sh && sh.blue);
+  const myShown = !!blue;
   mine.hidden = !(heatOn && (myShown || humanToMove()));
   mine.innerHTML = '<b>X-ray</b> your best options' + (myShown
-    ? sh.moves.slice(0, 3).map((m) => `<span class="xr"><em>${m.san}</em><i style="width:${Math.max(6, Math.round(m.share * 100))}%"></i><small>${m.pct}%</small></span>`).join('')
+    ? blue.moves.slice(0, 3).map((m) => `<span class="xr"><em>${m.san}</em><i style="width:${Math.max(6, Math.round(m.share * 100))}%"></i><small>${m.pct}%</small></span>`).join('')
     : '<span class="none">working them out…</span>');
   if (heatOn) analyseMine();
   const btn = document.getElementById('xray-toggle');
