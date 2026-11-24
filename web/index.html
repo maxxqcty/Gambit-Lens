@@ -25,6 +25,9 @@
       <button class="icon" id="moves-toggle" type="button" title="Moves and grades" aria-label="Show the move list" aria-pressed="false">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>
       </button>
+      <button class="icon" id="xray-toggle" type="button" title="X-ray: show where the engine looked" aria-label="X-ray heatmap: show where the engine looked" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M2.5 4.5l1.5 1.5M20 18l1.5 1.5"/></svg>
+      </button>
       <button class="icon viewmode" id="view-toggle" type="button" title="Switch to the 2D board" aria-label="Switch to the 2D board" aria-pressed="false">2D</button>
       <button class="icon" id="reset-view" type="button" title="Reset the view" aria-label="Reset the view">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
@@ -66,6 +69,7 @@
           <p class="plabel">Engine thinking</p>
           <ol class="think" id="ce-lines"></ol>
           <p class="pstats" id="ce-stats"></p>
+          <p class="pfocus" id="ce-focus" hidden></p>
         </section>
         <section class="pcard" id="card-you">
           <header><span class="avatar you" aria-hidden="true">&#9817;</span><div class="who"><b>You</b><small id="cy-side"></small></div><span class="pstate" id="cy-state"></span></header>

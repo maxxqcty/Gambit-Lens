@@ -20,6 +20,10 @@ constexpr int TT_DEFAULT_MB = 16;
 // Mate scores count plies from the ROOT (MATE - ply). A table entry may be reused at a
 // different ply, so it stores the distance from the entry's own position instead.
 constexpr int MATE_BOUND = MATE - 1000;
+// The X-ray heatmap: for each square (0 = a1 .. 63 = h8), how many positions the engine searched after
+// considering one of its own moves to that square, over all depths. Reset at the start of every search.
+uint32_t heat[64];
+
 int toTT(int score, int ply) {
     if (score >= MATE_BOUND) return score + ply;
     if (score <= -MATE_BOUND) return score - ply;
@@ -149,9 +153,11 @@ struct Searcher {
         int alpha = -INF;
         bestMove = list.moves[0];
         for (int i = 0; i < list.count; i++) {
+            const uint64_t before = nodes;
             b.makeMove(list.moves[i]);
             int score = -alphaBeta(depth - 1, -INF, -alpha, 1);
             b.unmakeMove();
+            heat[list.moves[i].to] += uint32_t(nodes - before);   // X-ray: effort spent on this candidate move
             if (stopped) return false;
             if (score > alpha) {
                 alpha = score;
@@ -192,7 +198,10 @@ std::vector<Move> searchPV(Board b, int maxLen) {
 
 void searchSetHashMB(int megabytes) { ttable.resize(static_cast<size_t>(megabytes < 1 ? 1 : megabytes)); }
 
+const uint32_t* searchHeat() { return heat; }
+
 SearchResult search(Board& board, const SearchLimits& limits) {
+    for (uint32_t& h : heat) h = 0;
     stopSearch = false;
     if (limits.useTT && ttable.empty()) ttable.resize(TT_DEFAULT_MB);
     SearchResult result;

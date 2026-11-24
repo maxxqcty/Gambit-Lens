@@ -14,6 +14,7 @@ const ready = createEngine().then((Module) => {
     inCheck: Module.cwrap('engine_in_check', 'number', []),
     analyze: Module.cwrap('engine_analyze', 'string', ['string', 'string', 'number', 'number']),
     replayLines: Module.cwrap('engine_replay_lines', 'string', ['string']),
+    heat: Module.cwrap('engine_heat', 'string', []),
   };
   api.newGame();
 });
@@ -30,6 +31,7 @@ onmessage = async (e) => {
     case 'think': value = api.bestMove(arg.ms, arg.depth); break;
     case 'analyze': value = JSON.parse(api.analyze(arg.fen, arg.uci, arg.ms, arg.depth)); break;
     case 'replay': value = api.replayLines(arg); break;
+    case 'heat': value = api.heat().split(',').map(Number); break;
     case 'state':
       value = {
         fen: api.fen(),

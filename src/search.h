@@ -28,6 +28,9 @@ struct SearchLimits {
 // The expected line of play from this position, read from the transposition table (empty if unknown).
 std::vector<Move> searchPV(Board b, int maxLen);
 
+// X-ray heatmap of the last search: positions searched behind the engine's candidate moves to each square (a1..h8).
+const uint32_t* searchHeat();
+
 struct SearchResult {
     Move best;           // null move if there are no legal moves
     int score = 0;       // centipawns from the side to move's view; +-MATE-ish for forced mates

@@ -417,6 +417,35 @@ export function createBoard3D(container, handlers = {}) {
     dirty = true;
   }
 
+  // ---------------------------------------------------------------- X-ray heatmap: where the engine looked
+  // `levels` is 64 numbers from 0 to 1 (a1..h8), or null to switch it off. Squares with little attention
+  // squares are left clear; the rest glow from yellow (some attention) to red (where most of the search went).
+  const heatMeshes = [];
+  let heatToken = 0;
+  const heatColor = (v) => new THREE.Color().setHSL((55 - 55 * v) / 360, 1, 0.58 - 0.08 * v);   // yellow -> orange -> red
+  function setHeat(levels) {
+    const token = ++heatToken;
+    if (!levels) {
+      const from = heatMeshes.map((m) => m.material.opacity);
+      tween(260, (k) => { heatMeshes.forEach((m, i) => { m.material.opacity = from[i] * (1 - k); }); }, () => {
+        if (token === heatToken) heatMeshes.forEach((m) => { m.visible = false; });
+      });
+      dirty = true;
+      return;
+    }
+    for (let i = 0; i < 64; i++) {
+      const sq = FILES[i % 8] + (Math.floor(i / 8) + 1);
+      const m = heatMeshes[i] || (heatMeshes[i] = flat(squareGeoFlat, 0xffffff, 0));
+      m.renderOrder = 1;
+      put(m, sq, BOARD_TOP + 0.002);
+      m.material.color.copy(heatColor(levels[i]));
+      m.userData.target = levels[i] < 0.12 ? 0 : 0.25 + 0.6 * levels[i];
+    }
+    const from = heatMeshes.map((m) => (m.visible ? m.material.opacity : 0));
+    tween(420, (k) => { heatMeshes.forEach((m, i) => { m.material.opacity = from[i] + (m.userData.target - from[i]) * k; }); });
+    dirty = true;
+  }
+
   // ---------------------------------------------------------------- a badge floating over a square (the grade of your move)
   const badgeTextures = new Map();
   function badgeTexture(symbol, color) {
@@ -592,7 +621,7 @@ export function createBoard3D(container, handlers = {}) {
   requestAnimationFrame(tick);
 
   return {
-    setPosition, setHighlights, setOrientation, setBadge,
+    setPosition, setHighlights, setOrientation, setBadge, setHeat,
     resetView: () => orbitTo(whiteSide ? 0 : Math.PI, DEFAULT.phi, DEFAULT.radius),
     // What is on the board right now (for automated tests): each piece's square, type and 3D position.
     debug: () => ({

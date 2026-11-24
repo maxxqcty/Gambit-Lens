@@ -120,6 +120,14 @@ EMSCRIPTEN_KEEPALIVE const char* engine_replay_lines(const char* text) {
     return reply.c_str();
 }
 
+// The last search's X-ray heatmap: 64 comma-separated counts, a1..h8.
+EMSCRIPTEN_KEEPALIVE const char* engine_heat() {
+    const uint32_t* h = searchHeat();
+    reply.clear();
+    for (int i = 0; i < 64; i++) reply += (i ? "," : "") + std::to_string(h[i]);
+    return reply.c_str();
+}
+
 EMSCRIPTEN_KEEPALIVE const char* engine_fen() {
     ensureInit();
     reply = game.toFen();

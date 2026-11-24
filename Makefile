@@ -3,7 +3,7 @@
 
 SRCS := src/bitboard.cpp src/board.cpp src/eval.cpp src/movegen.cpp src/ordering.cpp \
         src/search.cpp src/tt.cpp src/analysis.cpp src/wasm_api.cpp
-EXPORTS := ['_engine_new_game','_engine_set_position','_engine_play_move','_engine_best_move','_engine_fen','_engine_legal_moves','_engine_result','_engine_in_check','_engine_analyze','_engine_replay_lines']
+EXPORTS := ['_engine_new_game','_engine_set_position','_engine_play_move','_engine_best_move','_engine_fen','_engine_legal_moves','_engine_result','_engine_in_check','_engine_analyze','_engine_replay_lines','_engine_heat']
 
 wasm: web/engine.js
 

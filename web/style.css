@@ -519,3 +519,9 @@ body.is3d .sidecol:not([hidden]) {
 .tchip .gdot { width: 1.35rem; height: 1.35rem; font-size: 0.6rem; }
 .tchip b { color: var(--ink); margin-left: 2px; }
 #eb-text { font-size: 0.5rem; letter-spacing: -0.04em; }
+
+/* ---------------------------------------------------------------- X-ray heatmap */
+#xray-toggle.on { color: #ffb36b; border-color: rgba(255, 150, 70, 0.7); box-shadow: 0 0 0 1px rgba(255, 150, 70, 0.35), 0 0 18px rgba(255, 120, 50, 0.35); }
+.sq.heat::before { content: ''; position: absolute; inset: 0; background: var(--heat); pointer-events: none; }
+.pfocus { margin: 6px 0 0; font-size: 0.74rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pfocus b { color: #ffb36b; margin-right: 4px; }

@@ -86,6 +86,7 @@ const refreshMoveList = () => {
   renderAccuracy(mlAcc, review, humanWhite ? 'w' : 'b');
   renderDetail(mlDetail, viewPly === null ? null : review.entries[viewPly - 1]);
   if (side) side.update();
+  if (typeof applyHeat === 'function' && document.getElementById('ce-focus')) applyHeat();
   // keep the keyboard focus in the list (on the current move, or on the list itself at the start position)
   if (hadFocus) (mlRows.querySelector('[aria-current]') || mlRows).focus({ preventScroll: true });
 };
@@ -288,6 +289,7 @@ function render() {
       const el = document.createElement('div');
       el.className = 'sq ' + ((file + rank) % 2 === 0 ? 'dark' : 'light');
       el.dataset.sq = name;
+      if (heatVisible()) { const i = 'abcdefgh'.indexOf(name[0]) + 8 * (Number(name[1]) - 1); el.style.setProperty('--heat', heatCss(lastHeat.levels[i])); el.classList.add('heat'); }
       if (shownLast && shownLast.includes(name)) el.classList.add('last');
       if (name === shownSelected) el.classList.add('selected');
       if (name === kingInCheck) el.classList.add('check');
@@ -394,6 +396,8 @@ async function engineTurn() {
   const started = performance.now();
   if (side) side.engineStart(before.fen);
   const move = await call('think', level);
+  const heatCounts = await call('heat');           // where that search looked (same worker, so it is this search)
+  if (g === gen) lastHeat = heatFrom(heatCounts);
   if (g === gen && side) side.engineDone(move);
   if (g !== gen) return;                    // a new game started while it was thinking: drop this move
   const wait = level.minMs - (performance.now() - started);
@@ -411,6 +415,7 @@ async function engineTurn() {
   busy = false;
   await refresh();
   if (g === gen && move) recordMove(before, move, 'engine');
+  if (g === gen) applyHeat();
 }
 
 async function tryMove(from, to, promo) {
@@ -580,6 +585,7 @@ async function newGame() {
   introNext = true; animateNext = false;
   resultEl.hidden = true; clearTimeout(resultTimer);
   viewPly = null; historyAnim = null; updateHistoryBar();
+  lastHeat = null;
   review.reset(); if (side) side.reset(); refreshMoveList(); feedback.hide();
   clearTimeout(badgeTimer);
   if (view) view.setBadge(null);
@@ -593,6 +599,43 @@ async function newGame() {
 
 document.getElementById('new').addEventListener('click', newGame);
 sideEl.addEventListener('change', newGame);
+// ---- X-ray heatmap: which squares the engine's last search spent its time on ----
+var heatOn = false;   // var: read by render(), which can run before this line
+try { heatOn = localStorage.getItem('chess-xray') === '1'; } catch (e) { /* off */ }
+var lastHeat = null;          // {levels: 64 numbers 0..1, counts, top: ['e4', ...]} from the engine's latest think
+var heatShownKey = '';
+const heatCss = (v) => (v < 0.12 ? 'transparent' : `hsla(${Math.round(55 - 55 * v)}, 100%, ${Math.round(58 - 8 * v)}%, ${(0.25 + 0.6 * v).toFixed(2)})`);
+function heatFrom(counts) {
+  const max = Math.max(...counts);
+  if (!max) return null;
+  const levels = counts.map((c) => Math.sqrt(c / max));                  // square root: the main candidates stand out, minor ones still show
+  const total = counts.reduce((a, b) => a + b, 0);
+  const top = counts.map((c, i) => ({ c, sq: 'abcdefgh'[i % 8] + (Math.floor(i / 8) + 1) }))
+    .sort((a, b) => b.c - a.c).slice(0, 3).map((t) => `${t.sq} ${Math.round((100 * t.c) / total)}%`);
+  return { levels, counts, top };
+}
+const heatVisible = () => heatOn && !!lastHeat && viewPly === null;
+function applyHeat() {
+  const show = heatVisible();
+  const key = show ? lastHeat.top.join() + lastHeat.counts.length + JSON.stringify(lastHeat.counts.slice(0, 8)) : '';
+  if (key !== heatShownKey) {
+    heatShownKey = key;
+    if (view) view.setHeat(show ? lastHeat.levels : null);
+    if (mode === '2d' && state) render();
+  }
+  const focus = document.getElementById('ce-focus');
+  focus.hidden = !(heatOn && lastHeat);
+  if (lastHeat) focus.innerHTML = `<b>X-ray</b> most searched: ${lastHeat.top.join(' · ')}`;
+  const btn = document.getElementById('xray-toggle');
+  btn.setAttribute('aria-pressed', String(heatOn));
+  btn.classList.toggle('on', heatOn);
+}
+document.getElementById('xray-toggle').addEventListener('click', () => {
+  heatOn = !heatOn;
+  try { localStorage.setItem('chess-xray', heatOn ? '1' : '0'); } catch (e) { /* ignore */ }
+  applyHeat();
+});
+
 if (view) {
   side = new SidePanel(document.getElementById('sidecol'), () => state && ({
     fen: viewPly === null || !review.entries.length ? state.fen : historyFen(viewPly),
@@ -607,5 +650,5 @@ newGame();
 // Handy for automated checks from the browser console.
 window.__chess = {
   get state() { return state; }, get busy() { return busy; }, get selected() { return selected; }, get humanWhite() { return humanWhite; },
-  get viewPly() { return viewPly; }, get mode() { return mode; }, goToPly, backToGame, currentPgn, view, call, refresh, review,
+  get viewPly() { return viewPly; }, get mode() { return mode; }, get heat() { return lastHeat; }, get heatOn() { return heatOn; }, goToPly, backToGame, currentPgn, view, call, refresh, review,
 };
