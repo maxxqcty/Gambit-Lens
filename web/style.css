@@ -530,3 +530,11 @@ body.is3d .sidecol:not([hidden]) {
 .sq.sliding { overflow: visible; z-index: 5; }
 .sq.sliding .piece:not(.ghost) { filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45)); }
 .piece.ghost { position: absolute; z-index: 0; pointer-events: none; }
+
+/* compact accuracy cards: one line each, number in the interface font */
+.ml-acc { gap: 8px; margin-bottom: 10px; }
+.acc { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; padding: 7px 11px 8px; border-radius: 11px; }
+.acc-who { font-size: 0.66rem; letter-spacing: 0.1em; }
+.acc b { font: 800 1.12rem/1 var(--font-ui); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.acc b small { font: 700 0.72rem var(--font-ui); margin-left: 1px; }
+.acc-bar { grid-column: 1 / -1; height: 3px; margin-top: 4px; }
