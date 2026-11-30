@@ -640,3 +640,14 @@ body.is3d .viewreset[hidden], body.is2d .viewreset { display: none; }
 body.is3d .boardtools { position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); bottom: calc(var(--dock-h, 110px) + 30px); pointer-events: auto; }
 @media (max-width: 760px) { body.is3d .boardtools { left: 12px; transform: none; bottom: calc(var(--dock-h, 150px) + 18px); } }
 body.is3d.is2d .boardtools { bottom: calc(var(--dock-h, 110px) + 26px); }   /* flat board: a strip is kept free under it, so the buttons never cover a piece */
+
+/* The loading splash: shown (instead of the half-built page) until app.js picks the layout. See the script in index.html. */
+html.booting { overflow: hidden; }
+html.booting body { background: var(--ground); }
+html.booting main { visibility: hidden; }
+html.booting::after {
+  content: ''; position: fixed; inset: 0; z-index: 50; pointer-events: none;
+  background: url('logo.svg') center / 84px 84px no-repeat; animation: boot-pulse 1.4s ease-in-out infinite;
+}
+@keyframes boot-pulse { 0%, 100% { opacity: 0.45; transform: scale(0.96); } 50% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { html.booting::after { animation: none; } }

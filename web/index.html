@@ -10,6 +10,13 @@
   <link rel="preload" href="vendor/fonts/manrope-var.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="vendor/fonts/cormorant-garamond-600.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <script>
+    // Until app.js has run, the page would show its plain stacked layout and then jump to the full-screen board.
+    // Hide it behind a splash instead; app.js lifts this as soon as it knows which layout to use. The timer is a
+    // safety net so the page can never stay hidden if the script fails to load.
+    document.documentElement.classList.add('booting');
+    setTimeout(function () { document.documentElement.classList.remove('booting'); }, 12000);
+  </script>
 </head>
 <body>
   <main>

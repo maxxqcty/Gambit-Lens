@@ -192,6 +192,7 @@ if (view) {
 }
 
 if (!view) document.getElementById('movelist').hidden = false;
+document.documentElement.classList.remove('booting');   // the layout is decided: lift the loading splash
 
 // A short "how to use the board" pill: shown on the first visit, and again whenever "?" is pressed.
 function showTips(force) {
