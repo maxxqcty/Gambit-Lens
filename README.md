@@ -13,6 +13,8 @@ Play a from-scratch C++ engine in your browser, get every move graded, and watch
 ![three.js](https://img.shields.io/badge/three.js-r160-black?logo=threedotjs&logoColor=white)
 ![No build step](https://img.shields.io/badge/web%20app-no%20build%20step-3fb68b)
 
+**[Play it live](https://maxxqcty.github.io/Gambit-Lens/)**
+
 [Features](#features) · [Quick start](#quick-start) · [Move grades](#move-grades) · [How it works](#how-it-works) · [Project layout](#project-layout)
 
 <br>
@@ -48,6 +50,8 @@ Play a from-scratch C++ engine in your browser, get every move graded, and watch
 
 ## Quick start
 
+The easiest way is the **[live version](https://maxxqcty.github.io/Gambit-Lens/)**. To run it yourself:
+
 ```bash
 cd web
 python -m http.server 8765
@@ -64,6 +68,10 @@ Only needed after changing the C++. It requires the [Emscripten SDK](https://ems
 ```bash
 make wasm
 ```
+
+### Host it yourself
+
+It is a static site: publish the `web/` folder on any host that serves files over HTTPS (it must serve `.wasm` as `application/wasm`, which all the usual ones do). This repo deploys it to GitHub Pages with `.github/workflows/pages.yml` on every push to `main`.
 
 ### Run the tests
 
