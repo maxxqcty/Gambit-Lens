@@ -526,7 +526,14 @@ button.icon:disabled, .ghost:disabled { opacity: 0.35; cursor: default; pointer-
 #sound-toggle.off .mute { display: inline; }
 #sound-toggle.off .waves { display: none; }
 #sound-toggle.off { opacity: 0.7; }
-#xray-toggle.on { color: #ffb36b; border-color: rgba(255, 150, 70, 0.7); box-shadow: 0 0 0 1px rgba(255, 150, 70, 0.35), 0 0 18px rgba(255, 120, 50, 0.35); }
+[data-xray='bot'].on { color: #ffb36b; border-color: rgba(255, 150, 70, 0.7); box-shadow: 0 0 0 1px rgba(255, 150, 70, 0.35), 0 0 18px rgba(255, 120, 50, 0.35); }
+#hint.on { color: #8fd0ff; border-color: rgba(90, 170, 255, 0.7); box-shadow: 0 0 0 1px rgba(90, 170, 255, 0.35), 0 0 18px rgba(60, 140, 255, 0.35); }
+.xr { position: relative; }
+.xr::after { content: ''; position: absolute; right: 4px; bottom: 4px; width: 6px; height: 6px; border-radius: 50%; background: #ff6a55; }
+.pcard header .xr { flex: none; margin-left: 4px; }
+/* the cards carry the X-ray switches while they are on screen; otherwise the toolbar does */
+.pcard .xr { display: grid; }
+@media (min-width: 1000px) { body.is3d .toolbar .xr { display: none; } }
 .sq.heat::before { content: ''; position: absolute; inset: 0; background: var(--heat); pointer-events: none; }
 .pfocus { margin: 6px 0 0; font-size: 0.74rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .pfocus b { color: #ffb36b; margin-right: 4px; }

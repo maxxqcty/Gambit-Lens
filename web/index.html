@@ -25,7 +25,7 @@
       <button class="icon" id="moves-toggle" type="button" title="Moves and grades" aria-label="Show the move list" aria-pressed="false">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>
       </button>
-      <button class="icon" id="xray-toggle" type="button" title="X-ray: show where the engine looked" aria-label="X-ray heatmap: show where the engine looked" aria-pressed="false">
+      <button class="icon xr" data-xray="bot" type="button" title="Engine X-ray (red): where its search looked" aria-label="Engine X-ray: show where the engine's search looked" aria-pressed="false">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M2.5 4.5l1.5 1.5M20 18l1.5 1.5"/></svg>
       </button>
       <button class="icon" id="sound-toggle" type="button" title="Sound is on" aria-label="Sound is on: click to turn it off" aria-pressed="true">
@@ -67,7 +67,7 @@
       <div class="evalbar" id="evalbar" role="img" aria-label="Evaluation bar"><i class="eb-fill"></i><span id="eb-text">0.0</span></div>
       <div class="cards">
         <section class="pcard" id="card-engine">
-          <header><span class="avatar eng" aria-hidden="true">&#9881;</span><div class="who"><b>Engine</b><small id="ce-level"></small></div><span class="pstate" id="ce-state">Waiting</span></header>
+          <header><span class="avatar eng" aria-hidden="true">&#9881;</span><div class="who"><b>Engine</b><small id="ce-level"></small></div><span class="pstate" id="ce-state">Waiting</span><button class="icon small xr" data-xray="bot" type="button" title="Engine X-ray (red): where its search looked" aria-label="Engine X-ray: show where the engine's search looked" aria-pressed="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M2.5 4.5l1.5 1.5M20 18l1.5 1.5"/></svg></button></header>
           <div class="pcaps" id="ce-caps"></div>
           <p class="plabel">Engine thinking</p>
           <ol class="think" id="ce-lines"></ol>
@@ -143,6 +143,9 @@
             <label><input type="radio" name="level" value="hard"><span>Hard</span></label>
           </div>
         </fieldset>
+        <button class="ghost undo" id="hint" type="button" title="Hint: show your best options" aria-label="Hint: show your best options" aria-pressed="false" disabled>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Hint
+        </button>
         <button class="ghost undo" id="undo" type="button" title="Undo your last move (Ctrl+Z)" aria-label="Undo your last move" disabled>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo
         </button>

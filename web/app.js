@@ -254,6 +254,7 @@ const historyLast = (k) => (k === 0 ? null : [review.entries[k - 1].uci.slice(0,
 const historyCheck = (k) => k > 0 && !!review.entries[k - 1].check;
 
 function render() {
+  updateHint();
   const live = viewPly === null;
   const fen = live ? state.fen : historyFen(viewPly);
   const shownLast = live ? lastMove : historyLast(viewPly);
@@ -550,7 +551,7 @@ async function undo() {
   resultEl.hidden = true; clearTimeout(resultTimer);
   viewPly = null; historyAnim = null; updateHistoryBar();
   review.truncate(k);
-  lastHeat = null; myHeat = null; myHeatFor = '';
+  lastHeat = null; myHeat = null; myHeatFor = ''; hintFen = '';
   lastMove = k > 0 ? [keep[k - 1].slice(0, 2), keep[k - 1].slice(2, 4)] : null;
   animateNext = false; introNext = false;
   clearTimeout(badgeTimer);
@@ -739,7 +740,7 @@ async function newGame() {
   introNext = true; animateNext = false;
   resultEl.hidden = true; clearTimeout(resultTimer);
   viewPly = null; historyAnim = null; updateHistoryBar();
-  lastHeat = null; myHeat = null; myHeatFor = '';
+  lastHeat = null; myHeat = null; myHeatFor = ''; hintFen = '';
   review.reset(); if (side) side.reset(); refreshMoveList(); feedback.hide();
   clearTimeout(badgeTimer);
   if (view) view.setBadge(null);
@@ -756,8 +757,9 @@ async function newGame() {
 document.getElementById('new').addEventListener('click', newGame);
 sideEl.addEventListener('change', newGame);
 // ---- X-ray heatmap: which squares the engine's last search spent its time on ----
-var heatOn = false;   // var: read by render(), which can run before this line
-try { heatOn = localStorage.getItem('chess-xray') === '1'; } catch (e) { /* off */ }
+var heatBot = false;   // the X-ray switch: where the engine's search looked (red). var: read by render(), which can run before this line
+try { heatBot = localStorage.getItem('chess-xray') === '1'; } catch (e) { /* off */ }
+var hintFen = '';      // the position the Hint button is open for (blue: your best options); '' = no hint
 var lastHeat = null;          // {levels: 64 numbers 0..1, counts, top: ['e4', ...]} from the engine's latest think
 var heatShownKey = '', heatShownKeyBlue = '';
 const heatCss = (v, blue = false) => (v < 0.12 ? 'transparent' : blue
@@ -766,14 +768,15 @@ const heatCss = (v, blue = false) => (v < 0.12 ? 'transparent' : blue
 var myHeat = null;            // the same picture for YOUR position: your best options, from the second (review) engine
 var myHeatFor = '';           // the position it is being worked out for
 function humanToMove() { return !!state && state.result === 0 && !busy && (sideToMove(state.fen) === 'w') === humanWhite; }
-// The X-ray layers to show right now: red = where the engine's search went on its last move, blue = your best
-// options (on your turn, once worked out). Both can be on the board at once.
-function redHeat() { return heatOn && viewPly === null && lastHeat ? lastHeat : null; }
-function blueHeat() { return heatOn && viewPly === null && myHeat && humanToMove() && myHeat.fen === state.fen ? myHeat : null; }
+// The layers to show right now: red = the X-ray of the engine's last search, blue = the hint (your best
+// options for this position, once worked out). Both can be on the board at once.
+function redHeat() { return heatBot && viewPly === null && lastHeat ? lastHeat : null; }
+function hintOpen() { return !!state && viewPly === null && humanToMove() && hintFen === state.fen; }
+function blueHeat() { return hintOpen() && myHeat && myHeat.fen === state.fen ? myHeat : null; }
 function shownHeat() { return redHeat() || blueHeat(); }
 // Let the second engine search your position briefly, then show its picture in blue.
 async function analyseMine() {
-  if (!heatOn || !humanToMove() || viewPly !== null) return;
+  if (!hintOpen()) return;
   const fen = state.fen;
   if (myHeatFor === fen) return;
   myHeatFor = fen;
@@ -810,25 +813,42 @@ function applyHeat() {
     if (mode === '2d' && state) render();
   }
   const focus = document.getElementById('ce-focus');
-  focus.hidden = !(heatOn && lastHeat);
+  focus.hidden = !(heatBot && lastHeat);
   if (lastHeat) {
     focus.innerHTML = '<b>X-ray</b> where its search went' + lastHeat.moves.slice(0, 3).map((m) =>
       `<span class="xr"><em>${m.san}</em><i style="width:${Math.max(6, Math.round(m.share * 100))}%"></i><small>${m.pct}%</small></span>`).join('');
   }
   const mine = document.getElementById('cy-focus');
   const myShown = !!blue;
-  mine.hidden = !(heatOn && (myShown || humanToMove()));
-  mine.innerHTML = '<b>X-ray</b> your best options' + (myShown
+  mine.hidden = !hintOpen();
+  mine.innerHTML = '<b>Hint</b> your best options' + (myShown
     ? blue.moves.slice(0, 3).map((m) => `<span class="xr"><em>${m.san}</em><i style="width:${Math.max(6, Math.round(m.share * 100))}%"></i><small>${m.pct}%</small></span>`).join('')
     : '<span class="none">working them out…</span>');
-  if (heatOn) analyseMine();
-  const btn = document.getElementById('xray-toggle');
-  btn.setAttribute('aria-pressed', String(heatOn));
-  btn.classList.toggle('on', heatOn);
+  if (hintOpen()) analyseMine();
+  updateHint();
+  // the switch exists twice: on the engine's card (wide 3D view) and in the toolbar (when the card is not shown)
+  for (const btn of document.querySelectorAll('[data-xray]')) {
+    btn.setAttribute('aria-pressed', String(heatBot));
+    btn.classList.toggle('on', heatBot);
+  }
 }
-document.getElementById('xray-toggle').addEventListener('click', () => {
-  heatOn = !heatOn;
-  try { localStorage.setItem('chess-xray', heatOn ? '1' : '0'); } catch (e) { /* ignore */ }
+for (const btn of document.querySelectorAll('[data-xray]')) {
+  btn.addEventListener('click', () => {
+    heatBot = !heatBot;
+    try { localStorage.setItem('chess-xray', heatBot ? '1' : '0'); } catch (e) { /* ignore */ }
+    applyHeat();
+  });
+}
+function updateHint() {
+  const btn = document.getElementById('hint');
+  btn.disabled = !state || !humanToMove() || viewPly !== null;
+  btn.classList.toggle('on', hintOpen());
+  btn.setAttribute('aria-pressed', String(hintOpen()));
+}
+// Hint: click to see your best options for this position (worked out by the second engine); click again to hide them.
+document.getElementById('hint').addEventListener('click', () => {
+  if (!humanToMove() || viewPly !== null) return;
+  hintFen = hintOpen() ? '' : state.fen;
   applyHeat();
 });
 
@@ -855,5 +875,5 @@ newGame();
 // Handy for automated checks from the browser console.
 window.__chess = {
   get state() { return state; }, get busy() { return busy; }, get selected() { return selected; }, get humanWhite() { return humanWhite; },
-  get viewPly() { return viewPly; }, get mode() { return mode; }, get heat() { return lastHeat; }, get myHeat() { return myHeat; }, get heatOn() { return heatOn; }, goToPly, backToGame, currentPgn, view, call, refresh, review,
+  get viewPly() { return viewPly; }, get mode() { return mode; }, get heat() { return lastHeat; }, get myHeat() { return myHeat; }, get heatBot() { return heatBot; }, get hintOpen() { return hintOpen(); }, goToPly, backToGame, currentPgn, view, call, refresh, review,
 };
