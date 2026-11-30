@@ -15,7 +15,7 @@ const pad = (n) => String(n).padStart(2, '0');
 export function buildPgn({ entries, humanWhite, result, date = new Date(), event = 'Game against the Chess Engine' }) {
   const headers = [
     ['Event', event],
-    ['Site', 'Chess Engine (browser)'],
+    ['Site', 'Gambit Lens (browser)'],
     ['Date', `${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())}`],
     ['White', humanWhite ? 'You' : 'Chess Engine'],
     ['Black', humanWhite ? 'Chess Engine' : 'You'],

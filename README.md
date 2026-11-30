@@ -1,4 +1,4 @@
-# Chess engine for the browser
+# Gambit Lens
 
 A classic chess engine written from scratch in C++ (bitboards, legal move generation, material +
 piece-square evaluation, alpha-beta search with move ordering, quiescence, iterative deepening and a
