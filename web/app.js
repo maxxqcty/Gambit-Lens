@@ -469,6 +469,7 @@ async function refresh() {
     if (state.result === 0 && !busy && (sideToMove(state.fen) === 'w') === humanWhite) side.yourTurn();
     side.update();
   }
+  updateUndo();
 }
 
 // What the position looked like just before a move (the review needs it, and the state changes after the move).
@@ -494,6 +495,7 @@ function recordMove(before, uci, mover) {
     pieces: before.pieces, legal: before.legal, check: state.inCheck, mate: state.result === 1,
   });
   refreshMoveList();
+  updateUndo();
 }
 
 async function engineTurn() {
@@ -528,6 +530,46 @@ async function engineTurn() {
   if (g === gen && move) { soundFor(before, move, 'engine'); recordMove(before, move, 'engine'); }
   if (g === gen) applyHeat();
 }
+
+// ---- undo: take back your last move (and the engine's reply to it) ----
+var undoing = false;
+const undoBtn = document.getElementById('undo');
+function undoIndex() {   // the last move you made
+  for (let i = review.entries.length - 1; i >= 0; i--) if (review.entries[i].mover === 'human') return i;
+  return -1;
+}
+function updateUndo() { undoBtn.disabled = undoing || !state || undoIndex() < 0; }
+async function undo() {
+  const k = undoIndex();
+  if (undoing || !state || k < 0) return;
+  undoing = true; updateUndo();
+  gen++;                                   // drops a move the engine is still thinking about
+  const keep = review.entries.slice(0, k).map((e) => e.uci);
+  busy = true;
+  selected = null; pendingPromo = null; promoEl.hidden = true;
+  resultEl.hidden = true; clearTimeout(resultTimer);
+  viewPly = null; historyAnim = null; updateHistoryBar();
+  review.truncate(k);
+  lastHeat = null; myHeat = null; myHeatFor = '';
+  lastMove = k > 0 ? [keep[k - 1].slice(0, 2), keep[k - 1].slice(2, 4)] : null;
+  animateNext = false; introNext = false;
+  clearTimeout(badgeTimer);
+  if (view) view.setBadge(null);
+  feedback.hide();
+  if (side) { side.thinking = false; side.turnStart = null; }
+  await call('newGame');                   // replaying keeps the repetition history right
+  for (const uci of keep) await call('play', uci);
+  busy = false;
+  undoing = false;
+  await refresh();
+  refreshMoveList();
+  applyHeat();
+  updateUndo();
+}
+undoBtn.addEventListener('click', undo);
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !/input|select|textarea/i.test(e.target.tagName)) { e.preventDefault(); undo(); }
+});
 
 async function tryMove(from, to, promo) {
   const uci = from + to + (promo || '');
@@ -705,6 +747,7 @@ async function newGame() {
   await call('newGame');
   await refresh();
   playSound('start');
+  updateUndo();
   busy = false;
   if (!humanWhite) await engineTurn();
   else await refresh();

@@ -44,6 +44,11 @@ export class Review {
     this.chain = Promise.resolve();
   }
 
+  // Takes back moves: keeps the first n. Analyses still queued for the removed ones are skipped.
+  truncate(n) {
+    for (const e of this.entries.splice(n)) e.removed = true;
+  }
+
   // Resolves when everything queued so far has been graded (or has failed).
   settled() { return this.chain; }
 
@@ -60,6 +65,7 @@ export class Review {
 
   async process(entry, gen) {
     if (gen !== this.generation) return;
+    if (entry.removed) { this.pending--; return; }
     try {
       const previous = this.entries[entry.ply - 1];
       const opponentLoss = previous && previous.loss ? previous.loss : 0;
@@ -73,6 +79,7 @@ export class Review {
       this.finish(entry, gen, classify({ analysis, opponentLoss }), analysis);
     } catch (err) {
       if (gen !== this.generation) return;
+      if (entry.removed) { this.pending--; return; }
       entry.status = 'failed';
       this.pending--;
       this.onChange(entry);
@@ -81,6 +88,7 @@ export class Review {
 
   finish(entry, gen, result, analysis) {
     if (gen !== this.generation) return;
+    if (entry.removed) { this.pending--; return; }
     entry.grade = result.grade;
     entry.loss = result.loss;
     entry.forced = result.forced;

@@ -153,5 +153,24 @@ const result = (over) => ({ ok: true, best: 'g1f3', bestScore: 20, playedScore: 
   ok(none.summary('w').accuracy === null && none.summary('w').moves === 0, 'with no moves there is no accuracy');
 }
 
+// ---------------------------------------------------------------- taking moves back
+{
+  let release;
+  const hold = new Promise((r) => { release = r; });
+  const { review, changes } = makeReview({ script: [result(), result(), result()], hold });
+  await review.init();
+  const a = review.addMove(move({ uci: 'g1f3' }));
+  const b = review.addMove(move({ side: 'b', uci: 'g8f6' }));
+  const c = review.addMove(move({ uci: 'f3g5' }));
+  review.truncate(1);
+  ok(review.entries.length === 1 && review.entries[0] === a, 'truncate keeps only the first moves');
+  release();
+  await review.settled();
+  ok(a.status === 'done', 'a move that is kept is still graded');
+  ok(b.status === 'pending' && c.status === 'pending' && b.grade === null, 'a removed move is never graded');
+  ok(!changes.includes(b) && !changes.includes(c), 'and the page is not told about it');
+  ok(review.pending === 0, 'the pending count still returns to zero');
+}
+
 console.log(`${failed ? 'FAILED' : 'ALL PASSED'}: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

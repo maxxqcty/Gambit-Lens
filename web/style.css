@@ -521,6 +521,7 @@ body.is3d .sidecol:not([hidden]) {
 #eb-text { font-size: 0.5rem; letter-spacing: -0.04em; }
 
 /* ---------------------------------------------------------------- X-ray heatmap */
+button.icon:disabled { opacity: 0.35; cursor: default; pointer-events: none; }
 #sound-toggle .mute { display: none; }
 #sound-toggle.off .mute { display: inline; }
 #sound-toggle.off .waves { display: none; }
