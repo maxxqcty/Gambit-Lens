@@ -521,7 +521,7 @@ body.is3d .sidecol:not([hidden]) {
 #eb-text { font-size: 0.5rem; letter-spacing: -0.04em; }
 
 /* ---------------------------------------------------------------- X-ray heatmap */
-button.icon:disabled { opacity: 0.35; cursor: default; pointer-events: none; }
+button.icon:disabled, .ghost:disabled { opacity: 0.35; cursor: default; pointer-events: none; }
 #sound-toggle .mute { display: none; }
 #sound-toggle.off .mute { display: inline; }
 #sound-toggle.off .waves { display: none; }
@@ -624,3 +624,5 @@ body.is3d .viewreset[hidden], body.is2d .viewreset { display: none; }
 .xray2d .xl.b rect { stroke: rgba(120, 190, 255, 0.7); stroke-width: 0.02; }
 /* blue tints the whole square again (as before), laid over any red tint */
 .sq.heat::before { background: linear-gradient(var(--heat2, transparent), var(--heat2, transparent)), var(--heat, transparent); }
+
+.ghost.undo { display: inline-flex; align-items: center; gap: 7px; }
