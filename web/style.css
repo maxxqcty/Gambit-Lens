@@ -165,7 +165,7 @@ body.is3d .dock {
   position: absolute; z-index: 2; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
   width: min(900px, calc(100% - 24px)); pointer-events: auto;
 }
-body.is3d .toast { display: flex; position: absolute; z-index: 2; left: 50%; bottom: calc(var(--dock-h, 110px) + 30px); transform: translateX(-50%); white-space: nowrap; }
+body.is3d .toast { display: flex; position: absolute; z-index: 2; left: 50%; bottom: calc(var(--dock-h, 110px) + 84px); transform: translateX(-50%); white-space: nowrap; }
 
 /* ---------------------------------------------------------------- small screens */
 @media (max-width: 700px) {
@@ -633,3 +633,10 @@ body.is3d .viewreset[hidden], body.is2d .viewreset { display: none; }
 .sq.heat::before { background: linear-gradient(var(--heat2, transparent), var(--heat2, transparent)), var(--heat, transparent); }
 
 .ghost.undo { display: inline-flex; align-items: center; gap: 7px; }
+
+/* Hint and Undo: floating over the bottom edge of the board, just above the dock */
+.boardtools { display: flex; gap: 8px; }
+.boardtools .ghost { padding: 8px 15px; border-radius: 999px; background: var(--glass); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); }
+body.is3d .boardtools { position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); bottom: calc(var(--dock-h, 110px) + 30px); pointer-events: auto; }
+@media (max-width: 760px) { body.is3d .boardtools { left: 12px; transform: none; bottom: calc(var(--dock-h, 150px) + 18px); } }
+body.is3d.is2d .boardtools { bottom: calc(var(--dock-h, 110px) + 26px); }   /* flat board: a strip is kept free under it, so the buttons never cover a piece */

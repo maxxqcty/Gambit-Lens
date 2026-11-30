@@ -42,6 +42,14 @@
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>Reset view</span>
     </button>
     <div id="board2d" role="grid" aria-label="Chess board (2D)"></div>
+    <div class="boardtools" role="group" aria-label="Hint and undo">
+      <button class="ghost undo" id="hint" type="button" title="Hint: show your best options" aria-label="Hint: show your best options" aria-pressed="false" disabled>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Hint
+      </button>
+      <button class="ghost undo" id="undo" type="button" title="Undo your last move (Ctrl+Z)" aria-label="Undo your last move" disabled>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo
+      </button>
+    </div>
 
     <div class="toast" id="toast" role="note" hidden>
       <span><b>Drag</b> to rotate</span><i></i><span><b>Scroll</b> to zoom</span><i></i><span><b>Double-click</b> to reset</span>
@@ -143,12 +151,6 @@
             <label><input type="radio" name="level" value="hard"><span>Hard</span></label>
           </div>
         </fieldset>
-        <button class="ghost undo" id="hint" type="button" title="Hint: show your best options" aria-label="Hint: show your best options" aria-pressed="false" disabled>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Hint
-        </button>
-        <button class="ghost undo" id="undo" type="button" title="Undo your last move (Ctrl+Z)" aria-label="Undo your last move" disabled>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo
-        </button>
         <button class="primary" id="new" type="button">New game</button>
       </div>
 

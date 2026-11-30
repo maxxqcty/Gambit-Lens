@@ -173,7 +173,7 @@ if (view) {
     view.setInsets(top, bottom, right, left);
     document.documentElement.style.setProperty('--ins-right', `${Math.round(right)}px`);
     // the flat board: the biggest square that fits in the space the panels leave free
-    const reserve = Math.max(top, 84), freeW = window.innerWidth - right - left, freeH = window.innerHeight - bottom - reserve;
+    const reserve = Math.max(top, 84), freeW = window.innerWidth - right - left, toolsH = mode === '2d' ? 74 : 0, freeH = window.innerHeight - bottom - toolsH - reserve;   // the flat board leaves a strip for Hint and Undo
     const size = Math.max(200, Math.min(freeW - 32, freeH - 8));
     flatEl.style.setProperty('--b2d', `${Math.round(size)}px`);
     flatEl.style.setProperty('--b2d-x', `${Math.round(left + freeW / 2)}px`);
