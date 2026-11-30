@@ -20,6 +20,14 @@ const ready = createEngine().then((Module) => {
   api.newGame();
 });
 
+// Where the last search spent its effort: squares (64 counts) and the root moves with how much each was searched.
+function heatMap() {
+  return {
+    squares: api.heat().split(',').map(Number),
+    moves: api.rootEffort().split(',').filter(Boolean).map((t) => { const [uci, n] = t.split(' '); return { uci, n: Number(n) }; }),
+  };
+}
+
 // Every request is {id, cmd, arg}; the reply is {id, value}.
 onmessage = async (e) => {
   await ready;
@@ -32,11 +40,13 @@ onmessage = async (e) => {
     case 'think': value = api.bestMove(arg.ms, arg.depth); break;
     case 'analyze': value = JSON.parse(api.analyze(arg.fen, arg.uci, arg.ms, arg.depth)); break;
     case 'replay': value = api.replayLines(arg); break;
-    case 'heat':
-      value = {
-        squares: api.heat().split(',').map(Number),
-        moves: api.rootEffort().split(',').filter(Boolean).map((t) => { const [uci, n] = t.split(' '); return { uci, n: Number(n) }; }),
-      };
+    case 'heat': value = heatMap(); break;
+    // Search a position and read its heat map in one step. The engine keeps a single heat map for "the last
+    // search", so doing this as three separate requests would let another search (a move review) slip in between.
+    case 'heatSearch':
+      api.setPosition(arg.fen);
+      api.bestMove(arg.ms, arg.depth);
+      value = heatMap();
       break;
     case 'state':
       value = {

@@ -1,13 +1,18 @@
 // Board UI. All chess logic lives in the engine (WebAssembly, in worker.js); this file only
 // draws the position, collects clicks and asks the engine to validate and play moves.
 import { createBoard3D } from './board3d.js';
-import { SidePanel, lineToSan } from './sidepanel.js';
-import { installPieceSprite, pieceSvg } from './pieces2d.js';
+import { SidePanel } from './sidepanel.js';
+import { installPieceSprite } from './pieces2d.js';
 installPieceSprite();
 import { GRADES } from './grading.js';
 import { Review } from './review.js';
 import { buildPgn, resultTag } from './pgn.js';
 import { play as playSound, isMuted, setMuted } from './sound.js';
+import { cueFor } from './cue.js';
+import { makeRpc } from './rpc.js';
+import { parsePieces, sideToMove } from './chessutil.js';
+import { heatFrom } from './heat.js';
+import { drawFlatBoard } from './flatboard.js';
 import {
   Feedback, graphTip, plyFromGraphClick, renderAccuracy, renderDetail, renderEvalGraph, renderLegend, renderMoveList, renderSummary,
 } from './reviewui.js';
@@ -19,29 +24,9 @@ const LEVELS = {
   medium: { depth: 4,  ms: 600,  minMs: 250 },
   hard:   { depth: 64, ms: 1000, minMs: 0 },
 };
-const GLYPH = {
-  K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟',  // solid glyphs for both colours, coloured with CSS
-  k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟',
-};
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const RESULT_TEXT = ['', 'Checkmate', 'Stalemate', 'Draw by repetition', 'Draw by the fifty-move rule', 'Draw by insufficient material'];
 
-// Talks to a Web Worker that runs its own copy of the engine: send {cmd, arg}, get the answer back.
-function makeRpc(worker, onInfo = null) {
-  let nextId = 1;
-  const pending = new Map();
-  worker.onmessage = (e) => {
-    if (e.data.info) { if (onInfo) onInfo(e.data.info); return; }     // live search progress while the engine thinks
-    const resolve = pending.get(e.data.id);
-    pending.delete(e.data.id);
-    if (resolve) resolve(e.data.value);
-  };
-  return (cmd, arg) => new Promise((resolve) => {
-    const id = nextId++;
-    pending.set(id, resolve);
-    worker.postMessage({ id, cmd, arg });
-  });
-}
 const call = makeRpc(new Worker('worker.js'), (info) => side && side.onInfo(info));            // plays the game
 const analysisCall = makeRpc(new Worker('worker.js'));    // a second engine that only reviews moves, so grading never slows the game down
 
@@ -220,25 +205,6 @@ function showTips(force) {
   }, force ? 6500 : 8000);
 }
 
-const files = 'abcdefgh';
-const sqName = (file, rank) => files[file] + (rank + 1);
-
-// FEN placement -> {"e4": "P", ...}
-function parsePieces(fen) {
-  const map = {};
-  const rows = fen.split(' ')[0].split('/');
-  rows.forEach((row, i) => {
-    let file = 0;
-    for (const ch of row) {
-      if (/\d/.test(ch)) file += Number(ch);
-      else map[sqName(file++, 7 - i)] = ch;
-    }
-  });
-  return map;
-}
-
-function sideToMove(fen) { return fen.split(' ')[1]; }
-
 // Is this square worth a pointer cursor? (one of your pieces, or a legal destination)
 function canClick(sq) {
   if (!state || busy || state.result !== 0 || pendingPromo || viewPly !== null) return false;
@@ -287,132 +253,11 @@ function render() {
     if (mode !== '2d') return;
   }
   animateNext = false; introNext = false; historyAnim = null;
-  const grid = flatEl;
-  const heatR = redHeat(), heatB = blueHeat();   // the X-ray layers to draw (red: engine's search, blue: your options)
-  grid.innerHTML = '';
-  for (let r = 0; r < 8; r++) {
-    for (let f = 0; f < 8; f++) {
-      const rank = humanWhite ? 7 - r : r;
-      const file = humanWhite ? f : 7 - f;
-      const name = sqName(file, rank);
-      const el = document.createElement('div');
-      el.className = 'sq ' + ((file + rank) % 2 === 0 ? 'dark' : 'light');
-      el.dataset.sq = name;
-      if (heatR || heatB) {
-        const i = 'abcdefgh'.indexOf(name[0]) + 8 * (Number(name[1]) - 1);
-        if (heatR) el.style.setProperty('--heat', heatCss(heatR.levels[i], false));
-        if (heatB) el.style.setProperty('--heat2', heatCss(heatB.levels[i], true));
-        el.classList.add('heat');
-      }
-      if (shownLast && shownLast.includes(name)) el.classList.add('last');
-      if (name === shownSelected) el.classList.add('selected');
-      if (name === kingInCheck) el.classList.add('check');
-      if (targets.has(name)) {
-        el.classList.add('target');
-        if (pieces[name]) el.classList.add('capture');
-      }
-      const p = pieces[name];
-      if (p) {
-        const span = document.createElement('span');
-        span.className = 'piece ' + (p === p.toUpperCase() ? 'w' : 'b');
-        span.innerHTML = pieceSvg(p);
-        el.appendChild(span);
-      }
-      if (badge2d && badge2d.sq === name) {
-        const g = badge2d.grade;
-        el.insertAdjacentHTML('beforeend', `<i class="gdot sqb" style="--c:${g.color}" title="${g.label}">${g.symbol}</i>`);
-      }
-      if (f === 0) el.insertAdjacentHTML('beforeend', `<span class="coord rank">${rank + 1}</span>`);
-      if (r === 7) el.insertAdjacentHTML('beforeend', `<span class="coord file">${files[file]}</span>`);
-      el.addEventListener('click', () => onSquare(name));
-      grid.appendChild(el);
-    }
-  }
-  if (heatR && heatR.moves.length) drawFlatArrows(grid, heatR.moves, false);
-  if (heatB && heatB.moves.length) drawFlatArrows(grid, heatB.moves, true);
-  if (slide) {
-    activeSlide = { fen, move: slide, before: prevFlatPieces, start: performance.now() };
-    slideFlat(grid, slide, prevFlatPieces, 0);
-  } else if (activeSlide && activeSlide.fen === fen && performance.now() - activeSlide.start < 280) {
-    // redrawn mid-slide (a highlight or badge changed): carry on the same slide from where it had got to
-    slideFlat(grid, activeSlide.move, activeSlide.before, performance.now() - activeSlide.start);
-  }
-  prevFlatPieces = pieces;
+  drawFlatBoard(flatEl, {
+    fen, pieces, humanWhite, last: shownLast, selected: shownSelected, check: kingInCheck, targets,
+    heatR: redHeat(), heatB: blueHeat(), badge: badge2d, slide,        // the X-ray layers: red = engine's search, blue = your hint
+  });
   updateStatus();
-}
-
-// ---- sliding pieces on the flat board ----
-let prevFlatPieces = null;
-let activeSlide = null;   // the slide in progress: {fen, move, before, start}   // what the flat board showed last time (to fade out a piece that was just captured)
-function slideFlat(grid, [from, to], before, elapsed = 0) {
-  const size = grid.clientWidth / 8;
-  if (!size) return;
-  const cell = (sq) => {   // where a square sits on screen (column, row), with your side at the bottom
-    const file = 'abcdefgh'.indexOf(sq[0]), rank = Number(sq[1]) - 1;
-    return { c: humanWhite ? file : 7 - file, r: humanWhite ? 7 - rank : rank };
-  };
-  const move = (a, b, ms) => {
-    const dest = grid.querySelector(`[data-sq="${b}"]`), piece = dest && dest.querySelector('.piece:not(.ghost)');
-    if (!piece || !piece.animate) return;
-    const p = cell(a), q = cell(b);
-    dest.classList.add('sliding');                         // above the other squares, not clipped, while it moves
-    const anim = piece.animate([
-      { transform: `translate(${(p.c - q.c) * size}px, ${(p.r - q.r) * size}px) scale(1.08)` },
-      { transform: 'translate(0, 0) scale(1.08)', offset: 0.85 },
-      { transform: 'none' },
-    ], { duration: ms, delay: -elapsed, easing: 'cubic-bezier(0.22, 0.8, 0.25, 1)' });
-    const settle = () => dest.classList.remove('sliding');
-    anim.onfinish = anim.oncancel = settle;
-    setTimeout(settle, Math.max(0, ms - elapsed) + 60);   // in case a slow frame delays the finish event
-  };
-  // a piece that was captured on the destination square fades out under the arriving one
-  const victim = before && before[to];
-  const arriving = parsePieces(viewPly === null ? state.fen : historyFen(viewPly))[to];
-  if (victim && arriving && victim !== arriving && (victim === victim.toUpperCase()) !== (arriving === arriving.toUpperCase())) {
-    const dest = grid.querySelector(`[data-sq="${to}"]`);
-    const ghost = document.createElement('span');
-    ghost.className = 'piece ghost ' + (victim === victim.toUpperCase() ? 'w' : 'b');
-    ghost.innerHTML = pieceSvg(victim);
-    dest.prepend(ghost);
-    const fade = ghost.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.6)' }], { duration: 320, delay: 140 - elapsed, fill: 'forwards' });
-    fade.onfinish = () => ghost.remove();
-  }
-  move(from, to, 300);
-  // castling: the rook slides too
-  const mover = arriving && arriving.toLowerCase();
-  if (mover === 'k' && Math.abs('abcdefgh'.indexOf(from[0]) - 'abcdefgh'.indexOf(to[0])) === 2) {
-    const kingside = to[0] === 'g', rank = to[1];
-    const fromRook = (kingside ? 'h' : 'a') + rank, toRook = (kingside ? 'f' : 'd') + rank;
-    if (from[0] === 'e') move(fromRook, toRook, 300); else move(toRook, fromRook, 300);   // stepping back undoes castling
-  }
-}
-
-// X-ray arrows on the flat board: one per top candidate, as thick as the search effort behind it
-function drawFlatArrows(grid, moves, blue = false) {
-  const tint = (v) => (blue ? `hsl(${Math.round(190 + 35 * v)}, 95%, ${Math.round(66 - 16 * v)}%)` : `hsl(${Math.round(55 - 55 * v)}, 100%, 52%)`);
-  const cell = (sq) => {
-    const file = 'abcdefgh'.indexOf(sq[0]), rank = Number(sq[1]) - 1;
-    return { x: (humanWhite ? file : 7 - file) + 0.5, y: (humanWhite ? 7 - rank : rank) + 0.5 };
-  };
-  const parts = moves.map((m, i) => {
-    const a = cell(m.from), b = cell(m.to), len = Math.hypot(b.x - a.x, b.y - a.y);
-    const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len, w = 0.05 + 0.09 * m.share, head = Math.min(0.32, len * 0.4);
-    const sx = a.x + ux * 0.25, sy = a.y + uy * 0.25, ex = b.x - ux * head, ey = b.y - uy * head;
-    const hx = -uy * Math.max(w * 1.5, 0.12), hy = ux * Math.max(w * 1.5, 0.12);
-    const color = tint(Math.max(0.35, m.share));
-    const label = '';
-    return `<g opacity="${(0.3 + 0.35 * m.share).toFixed(2)}"><line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>` +
-      `<path d="M${b.x - ux * 0.06},${b.y - uy * 0.06} L${ex + hx},${ey + hy} L${ex - hx},${ey - hy}Z" fill="${color}"/></g>${label}`;
-  }).join('');
-  // one label per target square, inside that square (so labels can never overlap); moves to the same square share it
-  const byTarget = new Map();
-  moves.forEach((m) => byTarget.set(m.to, (byTarget.get(m.to) || 0) + m.pct));
-  const labels = [...byTarget].map(([sq, pct]) => {
-    const c = cell(sq);
-    const dy = blue ? -0.42 : 0.18;      // red in the lower half of the square, blue in the upper half
-    return `<g class="xl ${blue ? 'b' : 'r'}"><rect x="${c.x - 0.27}" y="${c.y + dy}" width="0.54" height="0.24" rx="0.12"/><text x="${c.x}" y="${c.y + dy + 0.125}">${pct}%</text></g>`;
-  }).join('');
-  grid.insertAdjacentHTML('beforeend', `<svg class="xray2d" viewBox="0 0 8 8" aria-hidden="true">${parts}${labels}</svg>`);
 }
 
 function updateStatus() {
@@ -477,19 +322,6 @@ async function refresh() {
 function snapshot() {
   return { fen: state.fen, legal: state.legal.slice(), pieces: parsePieces(state.fen), side: sideToMove(state.fen) };
 }
-// Which sound a move makes: game end, check, promotion, castling, capture, or a plain move.
-function soundFor(before, uci, mover) {
-  const from = uci.slice(0, 2), to = uci.slice(2, 4), piece = before.pieces[from] || '';
-  const pawn = piece.toLowerCase() === 'p', king = piece.toLowerCase() === 'k';
-  const capture = !!before.pieces[to] || (pawn && from[0] !== to[0]);
-  const youMoved = mover === 'human';
-  if (state.result === 1) playSound(youMoved ? 'win' : 'lose');
-  else if (state.result !== 0) playSound('draw');
-  else if (state.inCheck) playSound('check');
-  else if (uci.length > 4) playSound('promote');
-  else if (king && Math.abs(from.charCodeAt(0) - to.charCodeAt(0)) === 2) playSound('castle');
-  else playSound(capture ? 'capture' : 'move');
-}
 function recordMove(before, uci, mover) {
   review.addMove({
     side: before.side, mover, fenBefore: before.fen, uci, fenAfter: state.fen,
@@ -528,7 +360,7 @@ async function engineTurn() {
   if (g !== gen) return;
   busy = false;
   await refresh();
-  if (g === gen && move) { soundFor(before, move, 'engine'); recordMove(before, move, 'engine'); }
+  if (g === gen && move) { playSound(cueFor({ pieces: before.pieces, uci: move, mover: 'engine', result: state.result, inCheck: state.inCheck })); recordMove(before, move, 'engine'); }
   if (g === gen) applyHeat();
 }
 
@@ -544,32 +376,41 @@ async function undo() {
   const k = undoIndex();
   if (undoing || !state || k < 0) return;
   undoing = true; updateUndo();
-  gen++;                                   // drops a move the engine is still thinking about
-  const keep = review.entries.slice(0, k).map((e) => e.uci);
-  busy = true;
-  selected = null; pendingPromo = null; promoEl.hidden = true;
-  resultEl.hidden = true; clearTimeout(resultTimer);
-  viewPly = null; historyAnim = null; updateHistoryBar();
-  review.truncate(k);
-  lastHeat = null; myHeat = null; myHeatFor = ''; hintFen = '';
-  lastMove = k > 0 ? [keep[k - 1].slice(0, 2), keep[k - 1].slice(2, 4)] : null;
-  animateNext = false; introNext = false;
-  clearTimeout(badgeTimer);
-  if (view) view.setBadge(null);
-  feedback.hide();
-  if (side) { side.thinking = false; side.turnStart = null; }
-  await call('newGame');                   // replaying keeps the repetition history right
-  for (const uci of keep) await call('play', uci);
-  busy = false;
-  undoing = false;
+  const g = ++gen;                         // drops a move the engine is still thinking about
+  try {
+    const keep = review.entries.slice(0, k).map((e) => e.uci);
+    busy = true;
+    selected = null; pendingPromo = null; promoEl.hidden = true;
+    resultEl.hidden = true; clearTimeout(resultTimer);
+    viewPly = null; historyAnim = null; updateHistoryBar();
+    review.truncate(k);
+    lastHeat = null; myHeat = null; myHeatFor = ''; hintFen = '';
+    lastMove = k > 0 ? [keep[k - 1].slice(0, 2), keep[k - 1].slice(2, 4)] : null;
+    animateNext = false; introNext = false;
+    clearTimeout(badgeTimer);
+    if (view) view.setBadge(null);
+    feedback.hide();
+    if (side) { side.thinking = false; side.turnStart = null; }
+    await call('newGame');                 // replaying keeps the repetition history right
+    for (const uci of keep) {
+      if (g !== gen) return;               // "New game" was pressed meanwhile: do not play these moves into it
+      await call('play', uci);
+    }
+    if (g !== gen) return;
+    busy = false;
+  } finally {
+    undoing = false;
+  }
   await refresh();
   refreshMoveList();
   applyHeat();
-  updateUndo();
 }
 undoBtn.addEventListener('click', undo);
 document.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !/input|select|textarea/i.test(e.target.tagName)) { e.preventDefault(); undo(); }
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
+  if (e.target.closest && e.target.closest('textarea, input[type=text], [contenteditable]')) return;   // leave the browser's own undo alone in a text field
+  e.preventDefault();
+  undo();
 });
 
 async function tryMove(from, to, promo) {
@@ -583,10 +424,10 @@ async function tryMove(from, to, promo) {
   lastMove = [from, to];
   selected = null;
   animateNext = true;
-  busy = false;
-  await refresh();
+  await refresh();                           // (still busy: the board is not yours again until the engine has answered)
   if (g !== gen) return false;
-  soundFor(before, uci, 'human');
+  if (state.result !== 0) busy = false;      // the game ended with your move: nothing more is coming
+  playSound(cueFor({ pieces: before.pieces, uci, mover: 'human', result: state.result, inCheck: state.inCheck }));
   recordMove(before, uci, 'human');
   feedback.pending();                        // "Reviewing your move..." until its grade arrives
   clearTimeout(badgeTimer);
@@ -696,6 +537,12 @@ document.getElementById('ml-pgn').addEventListener('click', async (e) => {
   setTimeout(() => { btn.textContent = label; }, 1800);
 });
 
+// One listener for the whole flat board (its squares are rebuilt on every render).
+flatEl.addEventListener('click', (e) => {
+  const sq = e.target.closest && e.target.closest('[data-sq]');
+  if (sq) onSquare(sq.dataset.sq);
+});
+
 function onSquare(name) {
   if (viewPly !== null) { backToGame(); return; }        // clicking the board while looking back returns to the game
   if (busy || state.result !== 0 || pendingPromo) return;
@@ -762,9 +609,6 @@ try { heatBot = localStorage.getItem('chess-xray') === '1'; } catch (e) { /* off
 var hintFen = '';      // the position the Hint button is open for (blue: your best options); '' = no hint
 var lastHeat = null;          // {levels: 64 numbers 0..1, counts, top: ['e4', ...]} from the engine's latest think
 var heatShownKey = '', heatShownKeyBlue = '';
-const heatCss = (v, blue = false) => (v < 0.12 ? 'transparent' : blue
-  ? `hsla(${Math.round(190 + 35 * v)}, 95%, ${Math.round(66 - 16 * v)}%, ${(0.14 + 0.4 * v).toFixed(2)})`
-  : `hsla(${Math.round(55 - 55 * v)}, 100%, ${Math.round(58 - 8 * v)}%, ${(0.12 + 0.38 * v).toFixed(2)})`);
 var myHeat = null;            // the same picture for YOUR position: your best options, from the second (review) engine
 var myHeatFor = '';           // the position it is being worked out for
 function humanToMove() { return !!state && state.result === 0 && !busy && (sideToMove(state.fen) === 'w') === humanWhite; }
@@ -781,26 +625,11 @@ async function analyseMine() {
   if (myHeatFor === fen) return;
   myHeatFor = fen;
   const g = gen;
-  await analysisCall('setPosition', fen);
-  await analysisCall('think', { ms: 500, depth: 12 });
-  const data = await analysisCall('heat');
+  const data = await analysisCall('heatSearch', { fen, ms: 500, depth: 12 });
   if (g !== gen || !state || state.fen !== fen) return;      // you already moved (or a new game began)
   myHeat = heatFrom(data, fen);
   if (myHeat) myHeat.fen = fen;
   applyHeat();
-}
-function heatFrom(data, fen) {
-  const counts = data.squares;
-  const max = Math.max(...counts);
-  if (!max) return null;
-  const levels = counts.map((c) => Math.sqrt(c / max));                  // square root: the main candidates stand out, minor ones still show
-  const total = data.moves.reduce((a, m) => a + m.n, 0) || 1;
-  const best = Math.max(...data.moves.map((m) => m.n), 1);
-  // the engine's top candidate moves by search effort, with their names in chess notation
-  const moves = data.moves.slice().sort((a, b) => b.n - a.n).slice(0, 4)
-    .filter((m, i) => i === 0 || m.n / best >= 0.08)
-    .map((m) => ({ from: m.uci.slice(0, 2), to: m.uci.slice(2, 4), share: m.n / best, pct: Math.round((100 * m.n) / total), san: lineToSan(fen, m.uci)[0] }));
-  return { levels, counts, moves, key: data.moves.map((m) => m.uci + m.n).join() };
 }
 const heatVisible = () => !!shownHeat();
 function applyHeat() {

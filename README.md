@@ -33,7 +33,11 @@ Needs the Emscripten SDK (`C:\Users\Admin\emsdk\emsdk_env.ps1`), then `make wasm
 | `web/vendor/` | three.js r160 (MIT licence) for the 3D board, and the bundled fonts (Manrope + Cormorant Garamond, SIL OFL; see `vendor/fonts/README.txt`) |
 | `web/grading.js`, `web/review.js`, `web/san.js`, `web/book.js` | move grading rules, the review queue, move notation, the opening book |
 | `web/reviewui.js` | the feedback card, move list and game summary |
+| `web/chessutil.js`, `web/cue.js`, `web/heat.js`, `web/rpc.js` | small pure helpers: squares and FEN, which sound a move makes, the X-ray heat map, talking to the worker |
+| `web/flatboard.js` | the flat 2D board: squares, piece slides, X-ray and hint arrows |
+| `web/sound.js`, `web/sounds/` | sound effects: recorded clips with a synthesized fallback, and the mute switch |
 | `web/worker.js`, `web/app.js`, `web/index.html`, `web/style.css` | the page and the game logic around the engine |
+| `web/*.test.mjs` | tests for the pure modules (run each with `node web/<name>.test.mjs`) |
 
 The terminal/UCI versions, tests and self-play tool were removed; they are still in git history
 (`git log`, then `git checkout <commit> -- <path>`).

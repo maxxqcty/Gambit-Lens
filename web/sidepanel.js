@@ -7,23 +7,13 @@ import { GRADES, evalSeries, winPercent } from './grading.js';
 import { toSan } from './san.js';
 import { fmtCp } from './reviewui.js';
 import { pieceSvg } from './pieces2d.js';
+import { parsePieces as piecesOf } from './chessutil.js';
 
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
 const START = { p: 8, n: 2, b: 2, r: 2, q: 1 };
 const ICON = { q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 
-// FEN placement -> {"e4": "P", ...}
-export function piecesOf(fen) {
-  const map = {};
-  fen.split(' ')[0].split('/').forEach((row, i) => {
-    let f = 0;
-    for (const ch of row) {
-      if (/\d/.test(ch)) f += Number(ch);
-      else map['abcdefgh'[f++] + (8 - i)] = ch;
-    }
-  });
-  return map;
-}
+export { piecesOf };   // (the shared parser from chessutil.js, kept under its old name for the callers below)
 
 // Which pieces each side has taken, and the material difference (positive: White is ahead).
 export function captured(fen) {
