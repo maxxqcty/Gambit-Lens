@@ -7,6 +7,7 @@ installPieceSprite();
 import { GRADES } from './grading.js';
 import { Review } from './review.js';
 import { buildPgn, resultTag } from './pgn.js';
+import { play as playSound, isMuted, setMuted } from './sound.js';
 import {
   Feedback, graphTip, plyFromGraphClick, renderAccuracy, renderDetail, renderEvalGraph, renderLegend, renderMoveList, renderSummary,
 } from './reviewui.js';
@@ -474,6 +475,19 @@ async function refresh() {
 function snapshot() {
   return { fen: state.fen, legal: state.legal.slice(), pieces: parsePieces(state.fen), side: sideToMove(state.fen) };
 }
+// Which sound a move makes: game end, check, promotion, castling, capture, or a plain move.
+function soundFor(before, uci, mover) {
+  const from = uci.slice(0, 2), to = uci.slice(2, 4), piece = before.pieces[from] || '';
+  const pawn = piece.toLowerCase() === 'p', king = piece.toLowerCase() === 'k';
+  const capture = !!before.pieces[to] || (pawn && from[0] !== to[0]);
+  const youMoved = mover === 'human';
+  if (state.result === 1) playSound(youMoved ? 'win' : 'lose');
+  else if (state.result !== 0) playSound('draw');
+  else if (state.inCheck) playSound('check');
+  else if (uci.length > 4) playSound('promote');
+  else if (king && Math.abs(from.charCodeAt(0) - to.charCodeAt(0)) === 2) playSound('castle');
+  else playSound(capture ? 'capture' : 'move');
+}
 function recordMove(before, uci, mover) {
   review.addMove({
     side: before.side, mover, fenBefore: before.fen, uci, fenAfter: state.fen,
@@ -511,7 +525,7 @@ async function engineTurn() {
   if (g !== gen) return;
   busy = false;
   await refresh();
-  if (g === gen && move) recordMove(before, move, 'engine');
+  if (g === gen && move) { soundFor(before, move, 'engine'); recordMove(before, move, 'engine'); }
   if (g === gen) applyHeat();
 }
 
@@ -529,6 +543,7 @@ async function tryMove(from, to, promo) {
   busy = false;
   await refresh();
   if (g !== gen) return false;
+  soundFor(before, uci, 'human');
   recordMove(before, uci, 'human');
   feedback.pending();                        // "Reviewing your move..." until its grade arrives
   clearTimeout(badgeTimer);
@@ -689,6 +704,7 @@ async function newGame() {
   if (view) view.setOrientation(humanWhite, !state);      // turn to face your side (instantly on first load)
   await call('newGame');
   await refresh();
+  playSound('start');
   busy = false;
   if (!humanWhite) await engineTurn();
   else await refresh();
@@ -772,6 +788,16 @@ document.getElementById('xray-toggle').addEventListener('click', () => {
   try { localStorage.setItem('chess-xray', heatOn ? '1' : '0'); } catch (e) { /* ignore */ }
   applyHeat();
 });
+
+const soundBtn = document.getElementById('sound-toggle');
+function showSound() {
+  soundBtn.setAttribute('aria-pressed', String(!isMuted()));
+  soundBtn.classList.toggle('off', isMuted());
+  soundBtn.title = isMuted() ? 'Sound is off' : 'Sound is on';
+  soundBtn.setAttribute('aria-label', soundBtn.title + ': click to turn it ' + (isMuted() ? 'on' : 'off'));
+}
+soundBtn.addEventListener('click', () => { setMuted(!isMuted()); showSound(); playSound('move'); });
+showSound();
 
 if (view) {
   side = new SidePanel(document.getElementById('sidecol'), () => state && ({
