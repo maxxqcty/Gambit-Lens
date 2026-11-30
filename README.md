@@ -4,6 +4,24 @@ A classic chess engine written from scratch in C++ (bitboards, legal move genera
 piece-square evaluation, alpha-beta search with move ordering, quiescence, iterative deepening and a
 transposition table), compiled to WebAssembly and played through a small web page.
 
+
+![Gambit Lens: the 3D board, with the engine's X-ray in red, the move list and the evaluation graph](docs/screenshot-3d.png)
+
+A chess engine you can see inside. Every move you make is graded by a second engine, the evaluation graph and move list
+show how the game swung, and the X-ray shows where the engine's search spent its time.
+
+![The flat 2D board: the engine's search in red, your best options from the Hint button in blue](docs/screenshot-2d.png)
+
+*The flat board: red arrows are where the engine's search went on its last move, blue arrows are your best options
+from the **Hint** button. Percentages show how much of the search each move got.*
+
+## Features
+
+- **Play** against the engine at three levels, as White or Black, on a rotatable 3D board or a flat 2D one
+- **Move review**: every move is graded (best, good, inaccuracy, blunder...) with an evaluation graph and move list; step back through the game, copy it as PGN
+- **X-ray**: see where the engine's search looked, in red
+- **Hint** and **Undo** buttons, with sound effects
+
 ## Play
 
     cd web
